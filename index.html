@@ -124,6 +124,8 @@ const CFG = {
   lanes: [-2.2, 0, 2.2], laneLerp: 14,
   startSpeed: 13, maxSpeed: 32, accel: 0.28,
   jumpV: 9.5, gravity: 28, fastFall: 60, slideTime: 0.65,
+  jumpBuffer: 0.2,   // 착지 직전 점프 선입력 허용 시간(초)
+  hitGrace: 0.25,    // 충돌 판정 여유(클수록 너그러움)
   spawnZ: -90, killZ: 10,
   eraEvery: 600,     // m마다 시대 전환 (타임 포털)
   goal: 1000,        // 시계탑 복구에 필요한 누적 초콜릿
@@ -747,7 +749,7 @@ function reset(){
   for (const p of parts){ scene.remove(p); (p.userData.t === 'd' ? dustPool : partPool).push(p); } parts.length = 0;
   speed = CFG.startSpeed; dist = 0; chocs = 0; golds = 0; nextRow = 28; nextDeco = 0; shake = 0; magnet = 0; crowDrop = 8; portalZ = null;
   eraIdx = 0; nextEraAt = CFG.eraEvery;
-  Object.assign(P, { lane:1, x:0, y:0, vy:0, slide:0, anim:0, tilt:0 });
+  Object.assign(P, { lane:1, x:0, y:0, vy:0, slide:0, anim:0, tilt:0 }); jumpBuf = 0; slideQ = false;
   applyTheme(0, false);
   for (let z = 0; z > CFG.spawnZ; z -= 7) spawnDeco(z);
 }
@@ -806,27 +808,49 @@ $('skipBtn').addEventListener('click', endStory);
 $('storyBtn').addEventListener('click', () => { audioOn(); openStory(false); });
 
 /* ================= 입력 ================= */
+// 점프 선입력: 착지 직전(0.2초 이내)에 누른 점프도 착지하는 순간 실행
+// 슬라이드 예약: 공중에서 아래를 누르면 빠르게 내려와 착지하자마자 슬라이드
+let jumpBuf = 0, slideQ = false;
+const grounded = () => P.y <= 0.001 && P.vy <= 0;
+function doJump(){ P.vy = CFG.jumpV; P.slide = 0; slideQ = false; jumpBuf = 0; SFX.jump(); }
+function doSlide(){ P.slide = CFG.slideTime; slideQ = false; SFX.slide(); }
 function act(a){
   if (state !== 'play') return;
   if (a === 'left' && P.lane > 0){ P.lane--; P.tilt = 1; }
   if (a === 'right' && P.lane < 2){ P.lane++; P.tilt = -1; }
-  if (a === 'up' && P.y <= 0.001){ P.vy = CFG.jumpV; P.slide = 0; SFX.jump(); }
-  if (a === 'down'){ if (P.y > 0.001) P.vy = -CFG.fastFall * 0.25; P.slide = CFG.slideTime; SFX.slide(); }
+  if (a === 'up'){ if (grounded()) doJump(); else { jumpBuf = CFG.jumpBuffer; slideQ = false; } }
+  if (a === 'down'){
+    if (grounded()) doSlide();
+    else { P.vy = Math.min(P.vy, -CFG.fastFall*0.3); slideQ = true; jumpBuf = 0; }
+  }
 }
 addEventListener('keydown', e => {
   const m = { ArrowLeft:'left', a:'left', A:'left', ArrowRight:'right', d:'right', D:'right', ArrowUp:'up', w:'up', W:'up', ' ':'up', ArrowDown:'down', s:'down', S:'down' }[e.key];
-  if (m && state === 'play'){ e.preventDefault(); act(m); }
+  if (m && state === 'play'){ e.preventDefault(); if (!e.repeat) act(m); }
   if (e.key === 'Enter' && (state === 'ready' || state === 'over') && $('storyOv').hidden) start();
   if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') setPause(state === 'play');
 });
-let sx = 0, sy = 0, swiping = false;
-renderer.domElement.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; swiping = true; });
-addEventListener('pointerup', e => {
-  if (!swiping) return; swiping = false;
-  const dx = e.clientX - sx, dy = e.clientY - sy;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
-  if (Math.abs(dx) > Math.abs(dy)) act(dx > 0 ? 'right' : 'left'); else act(dy > 0 ? 'down' : 'up');
+// 스와이프: 손가락을 떼기 전, 일정 거리만 움직여도 즉시 반응 (한 번에 한 손가락만 추적)
+let touchId = null, sx = 0, sy = 0, fired = false;
+const swipeDist = () => Math.max(16, Math.min(innerWidth, innerHeight) * 0.045);
+renderer.domElement.style.touchAction = 'none';
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (touchId !== null && e.pointerType !== 'mouse') return;
+  touchId = e.pointerId; sx = e.clientX; sy = e.clientY; fired = false;
+  try { renderer.domElement.setPointerCapture(e.pointerId); } catch(err){}
 });
+renderer.domElement.addEventListener('pointermove', e => {
+  if (e.pointerId !== touchId) return;
+  const dx = e.clientX - sx, dy = e.clientY - sy;
+  const need = fired ? swipeDist() * 2.5 : swipeDist();   // 같은 손가락으로 이어서 한 번 더 스와이프 가능
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < need) return;
+  if (Math.abs(dx) > Math.abs(dy)) act(dx > 0 ? 'right' : 'left'); else act(dy > 0 ? 'down' : 'up');
+  sx = e.clientX; sy = e.clientY; fired = true;
+});
+const endTouch = e => { if (e.pointerId === touchId) touchId = null; };
+renderer.domElement.addEventListener('pointerup', endTouch);
+renderer.domElement.addEventListener('pointercancel', endTouch);
+renderer.domElement.addEventListener('lostpointercapture', endTouch);
 $('startBtn').addEventListener('click', start);
 $('againBtn').addEventListener('click', start);
 $('homeBtn').addEventListener('click', () => { state = 'ready'; reset(); showOnly('startOv'); $('hud').hidden = true; restore(); });
@@ -858,8 +882,9 @@ function update(dt){
   // 플레이어
   P.x += (CFG.lanes[P.lane] - P.x) * Math.min(1, CFG.laneLerp*dt);
   P.tilt *= Math.pow(0.002, dt);
-  if (P.y > 0 || P.vy > 0){ P.vy -= CFG.gravity*dt; P.y += P.vy*dt; if (P.y <= 0){ P.y = 0; P.vy = 0; if (playing) for (let i = 0; i < 3; i++) dust(); } }
-  if (P.slide > 0) P.slide -= dt;
+  if (P.y > 0 || P.vy > 0){ P.vy -= CFG.gravity*dt; P.y += P.vy*dt; if (P.y <= 0){ P.y = 0; P.vy = 0; if (playing){ for (let i = 0; i < 3; i++) dust(); if (jumpBuf > 0) doJump(); else if (slideQ) doSlide(); } } }
+  if (jumpBuf > 0) jumpBuf -= dt;
+  if (P.slide > 0 && P.y <= 0.001) P.slide -= dt;
   if (playing) P.anim += dt*speed*0.5;
   const air = P.y > 0.05, sliding = P.slide > 0 && !air;
   const h = sliding ? P_SLIDE_H : P_H;
@@ -919,7 +944,7 @@ function update(dt){
       u.discM.opacity = 0.45 + Math.sin(time*6)*0.1;
     } else if (u.kind === 'obs' && playing){
       const b = HIT[u.type];
-      if (Math.abs(o.position.z) < (b.d + 0.5)/2 && Math.abs(o.position.x - P.x) < (b.w + P_W)/2 - 0.15 && P.y < b.y1 && P.y + h > b.y0 + 0.05) gameOver();
+      if (Math.abs(o.position.z) < (b.d + 0.5)/2 && Math.abs(o.position.x - P.x) < (b.w + P_W)/2 - CFG.hitGrace && P.y < b.y1 - CFG.hitGrace*0.5 && P.y + h > b.y0 + CFG.hitGrace*0.5) gameOver();
     }
     if (o.position.z > CFG.killZ) release(i);
   }
