@@ -48,6 +48,9 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 .corner{position:absolute;bottom:14px;display:flex;gap:8px}
 .corner button{font-size:15px;min-height:44px;padding:8px 14px;background:rgba(255,255,255,.18);color:#fff;box-shadow:none}
 .note{font-size:13px;opacity:.7}
+.pauseTop{position:absolute;top:10px;left:50%;transform:translateX(-50%);min-width:48px;min-height:44px;padding:6px 14px;font-size:18px;background:rgba(0,0,0,.28);color:#fff;box-shadow:none}
+.pauseTop:active{transform:translateX(-50%) translateY(2px);box-shadow:none}
+.tip{background:rgba(255,210,63,.16);border:2px solid var(--acc);border-radius:14px;padding:8px 16px;font-size:17px;max-width:30em}
 .hero{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.1);border-radius:18px;padding:6px 18px 6px 8px;text-align:left;max-width:min(420px,100%)}
 .hero img{width:64px;height:80px;flex:none}
 .hero b{display:block;color:var(--acc);font-weight:400;font-size:20px}
@@ -74,7 +77,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
   </div>
   <div id="banner"><b id="bannerT"></b><span id="bannerS"></span></div>
   <div id="flash"></div>
-  <div class="corner" style="right:12px"><button id="musicBtn">음악 켬</button><button id="muteBtn">효과음 켬</button><button id="pauseBtn" hidden>일시정지</button></div>
+  <button id="pauseBtn" class="pauseTop" hidden aria-label="일시정지">Ⅱ</button>
 
   <div class="ov" id="startOv">
     <h1><small>시간 도둑을 쫓아라</small>초코 타임 러너</h1>
@@ -91,6 +94,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
       <button id="storyBtn" class="ghost">이야기 보기</button>
       <label class="file">캐릭터 이미지 바꾸기<input type="file" id="charFile" accept="image/*"></label>
     </div>
+    <div class="row"><button class="ghost musicT">음악 켬</button><button class="ghost sfxT">효과음 켬</button></div>
     <p class="note">배경이 투명한 PNG 이미지가 가장 잘 어울립니다. 이미지는 이 브라우저에만 저장됩니다.</p>
   </div>
 
@@ -104,6 +108,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 
   <div class="ov" id="overOv" hidden>
     <h1 id="overTitle">세은이가 까마귀를 놓쳤어요!</h1>
+    <div class="tip" id="tip"></div>
     <div id="final"></div>
     <div class="meter"><div><span>시계탑 복구율</span><span id="restoreTxt2">0%</span></div><div class="bar"><i id="restoreBar2"></i></div></div>
     <div id="endMsg"></div>
@@ -113,6 +118,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
   <div class="ov" id="pauseOv" hidden>
     <h1>잠깐 쉬는 중</h1>
     <div class="row"><button id="resumeBtn">계속 달리기</button></div>
+    <div class="row"><button class="ghost musicT">음악 켬</button><button class="ghost sfxT">효과음 켬</button></div>
   </div>
 </div>
 
@@ -123,9 +129,10 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 const CFG = {
   lanes: [-2.2, 0, 2.2], laneLerp: 14,
   startSpeed: 13, maxSpeed: 32, accel: 0.28,
-  jumpV: 9.5, gravity: 28, fastFall: 60, slideTime: 0.65,
+  jumpV: 10.2, gravity: 29, fastFall: 60, slideTime: 0.65,
   jumpBuffer: 0.2,   // 착지 직전 점프 선입력 허용 시간(초)
   hitGrace: 0.25,    // 충돌 판정 여유(클수록 너그러움)
+  upBias: 0.7,       // 위쪽 대각선 스와이프를 점프로 볼 기준 (작을수록 점프로 잘 인식)
   spawnZ: -90, killZ: 10,
   eraEvery: 600,     // m마다 시대 전환 (타임 포털)
   goal: 1000,        // 시계탑 복구에 필요한 누적 초콜릿
@@ -823,7 +830,7 @@ function reset(){
   for (const p of parts){ scene.remove(p); (p.userData.t === 'd' ? dustPool : partPool).push(p); } parts.length = 0;
   speed = CFG.startSpeed; dist = 0; chocs = 0; golds = 0; nextRow = 28; nextDeco = 0; shake = 0; magnet = 0; crowDrop = 8; portalZ = null;
   eraIdx = 0; nextEraAt = CFG.eraEvery;
-  Object.assign(P, { lane:1, x:0, y:0, vy:0, slide:0, anim:0, tilt:0 }); jumpBuf = 0; slideQ = false;
+  Object.assign(P, { lane:1, x:0, y:0, vy:0, slide:0, anim:0, tilt:0 }); jumpBuf = 0; slideQ = false; touches.clear();
   applyTheme(0, false);
   for (let z = 0; z > CFG.spawnZ; z -= 7) spawnDeco(z);
 }
@@ -837,7 +844,12 @@ function start(){
   applyTheme(0, true); SFX.caw();
   musicEra(0); musicStart(true);
 }
-function gameOver(){
+function gameOver(type){
+  const air = P.y > 0.05;
+  const tip = type === 'high' ? (air ? '높은 바는 점프로 못 넘어요. 아래로 스와이프해서 미끄러져 지나가요!' : '높은 바는 아래로 스와이프해서 미끄러져 지나가요!')
+    : type === 'block' ? '큰 장애물은 점프로 못 넘어요. 옆 레인으로 피해요!'
+    : air ? '점프가 조금 빨랐어요. 장애물이 더 가까이 왔을 때 점프!'
+    : '낮은 장애물은 위로 스와이프해서 점프!';
   state = 'over'; shake = 0.4; SFX.crash(); musicStop();
   burst(P.x, P.y + 1, 0, [0xffffff, 0xffd23f, 0xff7a3d], 16);
   const score = Math.floor(dist) + chocs*10 + golds*50;
@@ -855,6 +867,7 @@ function gameOver(){
       ? '째깍째깍! 되찾은 초콜릿으로 코코아 시계탑이 다시 움직이기 시작했어요. (엔딩 달성)'
       : pct >= 100 ? '시계탑은 다시 돌아가지만, 까마귀는 아직 어딘가로 도망치는 중이에요.'
       : `시계탑을 고치려면 초콜릿이 ${CFG.goal - total}개 더 필요해요.`;
+    $('tip').textContent = tip;
     showOnly('overOv'); $('pauseBtn').hidden = true;
   }, 750);
 }
@@ -905,39 +918,54 @@ addEventListener('keydown', e => {
   if (e.key === 'Enter' && (state === 'ready' || state === 'over') && $('storyOv').hidden) start();
   if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') setPause(state === 'play');
 });
-// 스와이프: 손가락을 떼기 전, 일정 거리만 움직여도 즉시 반응 (한 번에 한 손가락만 추적)
-let touchId = null, sx = 0, sy = 0, fired = false;
+// 스와이프
+// - 화면 어디서 시작해도(버튼 위 포함) 인식
+// - 손가락 여러 개를 각각 추적 (왼손으로 레인 이동 중에도 오른손 점프 가능)
+// - 위쪽 대각선 스와이프는 점프로 우선 판정
+// - 손가락을 떼기 전, 일정 거리만 움직여도 즉시 반응
+const touches = new Map();
 const swipeDist = () => Math.max(16, Math.min(innerWidth, innerHeight) * 0.045);
-renderer.domElement.style.touchAction = 'none';
-renderer.domElement.addEventListener('pointerdown', e => {
-  if (touchId !== null && e.pointerType !== 'mouse') return;
-  touchId = e.pointerId; sx = e.clientX; sy = e.clientY; fired = false;
-  try { renderer.domElement.setPointerCapture(e.pointerId); } catch(err){}
+let suppressClick = 0;
+wrap.style.touchAction = 'none';
+wrap.addEventListener('pointerdown', e => {
+  if (state !== 'play') return;
+  touches.set(e.pointerId, { x:e.clientX, y:e.clientY, fired:false });
 });
-renderer.domElement.addEventListener('pointermove', e => {
-  if (e.pointerId !== touchId) return;
-  const dx = e.clientX - sx, dy = e.clientY - sy;
-  const need = fired ? swipeDist() * 2.5 : swipeDist();   // 같은 손가락으로 이어서 한 번 더 스와이프 가능
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < need) return;
-  if (Math.abs(dx) > Math.abs(dy)) act(dx > 0 ? 'right' : 'left'); else act(dy > 0 ? 'down' : 'up');
-  sx = e.clientX; sy = e.clientY; fired = true;
+addEventListener('pointermove', e => {
+  const t = touches.get(e.pointerId);
+  if (!t || state !== 'play') return;
+  const dx = e.clientX - t.x, dy = e.clientY - t.y;
+  if (Math.hypot(dx, dy) < (t.fired ? swipeDist()*2.5 : swipeDist())) return;
+  let dir;
+  if (dy < 0 && -dy >= Math.abs(dx) * CFG.upBias) dir = 'up';
+  else if (Math.abs(dx) > Math.abs(dy)) dir = dx > 0 ? 'right' : 'left';
+  else dir = dy > 0 ? 'down' : 'up';
+  act(dir);
+  t.x = e.clientX; t.y = e.clientY; t.fired = true;
 });
-const endTouch = e => { if (e.pointerId === touchId) touchId = null; };
-renderer.domElement.addEventListener('pointerup', endTouch);
-renderer.domElement.addEventListener('pointercancel', endTouch);
-renderer.domElement.addEventListener('lostpointercapture', endTouch);
+const endTouch = e => {
+  const t = touches.get(e.pointerId);
+  if (t && t.fired) suppressClick = performance.now() + 350;   // 버튼 위에서 시작한 스와이프가 버튼을 누르지 않게
+  touches.delete(e.pointerId);
+};
+addEventListener('pointerup', endTouch);
+addEventListener('pointercancel', endTouch);
+wrap.addEventListener('click', e => { if (performance.now() < suppressClick && e.target.closest('button')){ e.stopPropagation(); e.preventDefault(); } }, true);
 $('startBtn').addEventListener('click', start);
 $('againBtn').addEventListener('click', start);
 $('homeBtn').addEventListener('click', () => { musicStop(); state = 'ready'; reset(); showOnly('startOv'); $('hud').hidden = true; restore(); });
 $('pauseBtn').addEventListener('click', () => setPause(true));
 $('resumeBtn').addEventListener('click', () => setPause(false));
-function muteLabel(){ $('muteBtn').textContent = muted ? '효과음 끔' : '효과음 켬'; $('musicBtn').textContent = musicOn ? '음악 켬' : '음악 끔'; }
-$('musicBtn').addEventListener('click', () => {
+function muteLabel(){
+  document.querySelectorAll('.sfxT').forEach(b => b.textContent = muted ? '효과음 끔' : '효과음 켬');
+  document.querySelectorAll('.musicT').forEach(b => b.textContent = musicOn ? '음악 켬' : '음악 끔');
+}
+document.querySelectorAll('.musicT').forEach(btn => btn.addEventListener('click', () => {
   musicOn = !musicOn; audioOn(); muteLabel();
   try { localStorage.setItem('tr_music', musicOn ? '1' : '0'); } catch(e){}
   if (musicOn && state === 'play') musicStart(false); else musicStop();
-});
-$('muteBtn').addEventListener('click', () => { muted = !muted; audioOn(); muteLabel(); try { localStorage.setItem('tr_mute', muted ? '1' : '0'); } catch(e){} });
+}));
+document.querySelectorAll('.sfxT').forEach(btn => btn.addEventListener('click', () => { muted = !muted; audioOn(); muteLabel(); try { localStorage.setItem('tr_mute', muted ? '1' : '0'); } catch(e){} }));
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); });
 
 /* ================= 업데이트 ================= */
@@ -1024,7 +1052,9 @@ function update(dt){
       u.discM.opacity = 0.45 + Math.sin(time*6)*0.1;
     } else if (u.kind === 'obs' && playing){
       const b = HIT[u.type];
-      if (Math.abs(o.position.z) < (b.d + 0.5)/2 && Math.abs(o.position.x - P.x) < (b.w + P_W)/2 - CFG.hitGrace && P.y < b.y1 - CFG.hitGrace*0.5 && P.y + h > b.y0 + CFG.hitGrace*0.5) gameOver();
+      if (Math.abs(o.position.z) < (b.d + 0.5)/2 && Math.abs(o.position.x - P.x) < (b.w + P_W)/2 - CFG.hitGrace && P.y < b.y1 - CFG.hitGrace*0.5 && P.y + h > b.y0 + CFG.hitGrace*0.5){
+        if (!(u.type === 'low' && P.vy > 0)) gameOver(u.type);   // 낮은 장애물: 막 점프해서 올라가는 중이면 통과 (늦은 점프 구제)
+      }
     }
     if (o.position.z > CFG.killZ) release(i);
   }
