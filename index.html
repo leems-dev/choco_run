@@ -144,7 +144,10 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 .dots{display:flex;gap:6px}
 .dots i{width:9px;height:9px;border-radius:50%;background:#d8c9b3}
 .dots i.on{background:#2b1d5c}
-@media(prefers-reduced-motion:reduce){#flash,#banner{transition:none}}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+#confetti i{position:absolute;top:-20px;width:10px;height:16px;border-radius:2px;animation:fall 3s linear infinite}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+@media(prefers-reduced-motion:reduce){#flash,#banner{transition:none}#confetti i{animation:none}}
 </style>
 </head>
 <body>
@@ -168,7 +171,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
     <h1><small>시간 도둑을 쫓아라</small>초코 타임 러너</h1>
     <div class="hero"><img id="heroImg" alt="주인공 세은 캐릭터"><div><b>주인공 · 세은</b><span>초콜릿을 세상에서 제일 좋아하는 시간 마을의 꼬마 달리기 선수</span></div></div>
     <p>틱톡 까마귀가 코코아 시계탑의 태엽을 훔쳐 갔어요. 세은이와 함께 시대 곳곳에 흩어진 초콜릿을 되찾아 주세요.</p>
-    <div class="meter"><div><span>시계탑 복구율</span><span id="restoreTxt">0%</span></div><div class="bar"><i id="restoreBar"></i></div></div>
+    <div class="meter"><div><span class="rLbl">시계탑 복구율</span><span id="restoreTxt">0%</span></div><div class="bar"><i id="restoreBar"></i></div></div>
     <div class="walletTxt"></div>
     <div class="keys">
       <b>← →  /  좌우 스와이프</b><span>레인 이동</span>
@@ -201,7 +204,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
     <h1 id="overTitle">세은이가 까마귀를 놓쳤어요!</h1>
     <div class="tip" id="tip"></div>
     <div id="final"></div>
-    <div class="meter"><div><span>시계탑 복구율</span><span id="restoreTxt2">0%</span></div><div class="bar"><i id="restoreBar2"></i></div></div>
+    <div class="meter"><div><span class="rLbl">시계탑 복구율</span><span id="restoreTxt2">0%</span></div><div class="bar"><i id="restoreBar2"></i></div></div>
     <div id="endMsg"></div>
     <div id="misDone"></div>
     <div class="walletTxt"></div>
@@ -663,9 +666,9 @@ function release(i){
 const OUT = '#2b1d5c';
 /* 세은 꾸미기: 유니폼 색 · 머리 장식 (상점에서 바꿈) */
 const JERSEYS = { blue:['#1c4fc9','#163f9e','#d7263d'], red:['#d62839','#a51d2c','#1f2552'], pink:['#ff6fae','#d94f8c','#7b2cbf'], green:['#25a55f','#1b7d48','#ffd23f'], purple:['#7b4fd6','#5c38a8','#ffd23f'], gold:['#f2b705','#c48f00','#d7263d'] , mint:['#2ec4b6','#1f9488','#ff6fae'], choco:['#7a4a2a','#5a341c','#ffd23f'] };
-let COS = { jersey:'blue', acc:'ribbon', ride:'none', shoe:'basic', owned:['jersey:blue', 'acc:ribbon', 'ride:none', 'shoe:basic'] }, UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0 };
+let COS = { jersey:'blue', acc:'ribbon', ride:'none', shoe:'basic', dog:'bandana', owned:['jersey:blue', 'acc:ribbon', 'ride:none', 'shoe:basic', 'dog:bandana'] }, UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0 };
 try {
-  const c = JSON.parse(localStorage.getItem('tr_cos') || 'null'); if (c && JERSEYS[c.jersey] && Array.isArray(c.owned)){ COS = Object.assign(COS, c); ['jersey:blue', 'acc:ribbon', 'ride:none', 'shoe:basic'].forEach(k => { if (!COS.owned.includes(k)) COS.owned.push(k); }); if (!COS.shoe) COS.shoe = 'basic'; }
+  const c = JSON.parse(localStorage.getItem('tr_cos') || 'null'); if (c && JERSEYS[c.jersey] && Array.isArray(c.owned)){ COS = Object.assign(COS, c); ['jersey:blue', 'acc:ribbon', 'ride:none', 'shoe:basic', 'dog:bandana'].forEach(k => { if (!COS.owned.includes(k)) COS.owned.push(k); }); if (!COS.shoe) COS.shoe = 'basic'; if (!COS.dog) COS.dog = 'bandana'; }
   const u = JSON.parse(localStorage.getItem('tr_up') || 'null'); if (u) ['magnet','shield','rocket','podo','quiz'].forEach(k => UP[k] = Math.max(0, Math.min(2, u[k]|0)));
 } catch(e){}
 const magnetDur = () => CFG.magnetTime + 2*UP.magnet;
@@ -673,9 +676,11 @@ const magnetDur = () => CFG.magnetTime + 2*UP.magnet;
 const PERK = {
   'acc:ribbon':'', 'acc:star':'초콜릿 줍는 범위가 넓어져요', 'acc:cat':'아슬아슬·나이스 보너스 2배', 'acc:flower':'부활 문제 시간 +3초',
   'acc:puppy':'포도가 한 번 더 깨물어요', 'acc:crown':'판이 끝날 때 받는 초콜릿 +30%', 'acc:helmet':'출발할 때 방패를 쓰고 시작',
+  'acc:clock':'엔딩 보상! 줍는 범위 넓게 + 판 끝 초콜릿 +30%',
+  'dog:bandana':'', 'dog:cape':'포도가 초콜릿을 더 자주 물어와요', 'dog:hat':'포도가 물어오는 초콜릿 2배', 'dog:glasses':'뼈다귀 없이도 가끔 먹깨비를 깨물어요', 'dog:wings':'포도가 먹깨비에게 더 빨리 날아가요',
   'shoe:basic':'', 'shoe:spring':'점프가 15% 더 높아요', 'shoe:feather':'공중에서 천천히 내려와요', 'shoe:magnet':'옆 레인 초콜릿도 끌어와요',
 };
-const has = (key, id) => COS[key] === id;
+const has = (key, id) => COS[key] === id || (key === 'acc' && COS.acc === 'clock' && (id === 'star' || id === 'crown'));
 const SHOES = { basic:['#ffffff', null], spring:['#ffe066', 'spring'], feather:['#bfe9ff', 'wing'], magnet:['#7a4a2a', 'magnet'] };
 function drawAcc(g, kind){
   g.strokeStyle = OUT; g.lineWidth = 2.5;
@@ -693,6 +698,13 @@ function drawAcc(g, kind){
     g.fillStyle = '#ffd23f'; g.beginPath();
     [[58,32],[58,16],[69,25],[80,10],[91,25],[102,16],[102,32]].forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); g.stroke();
     [[80,24,'#e0213b'],[66,27,'#38c9ff'],[94,27,'#38c9ff']].forEach(([x, y, c]) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fill(); });
+  } else if (kind === 'clock'){   // 시계탑 왕관 (엔딩 보상)
+    g.fillStyle = '#ffd23f'; g.beginPath();
+    [[54,34],[54,14],[66,24],[80,2],[94,24],[106,14],[106,34]].forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#fff8e0'; g.beginPath(); g.arc(80, 24, 8.5, 0, 7); g.fill(); g.stroke();
+    g.strokeStyle = '#6b3a1f'; g.lineWidth = 2; g.beginPath(); g.moveTo(80, 24); g.lineTo(80, 18); g.moveTo(80, 24); g.lineTo(84.5, 26); g.stroke();
+    [[60,30,'#ff6fae'],[100,30,'#7fb2ff']].forEach(([x, y, c]) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fill(); });
+    g.fillStyle = '#fff'; [[68,10],[94,8]].forEach(([x, y]) => { g.beginPath(); g.moveTo(x, y - 4); g.lineTo(x + 1.2, y - 1.2); g.lineTo(x + 4, y); g.lineTo(x + 1.2, y + 1.2); g.lineTo(x, y + 4); g.lineTo(x - 1.2, y + 1.2); g.lineTo(x - 4, y); g.lineTo(x - 1.2, y - 1.2); g.closePath(); g.fill(); });
   } else if (kind === 'flower'){
     [[52,40,'#ff8fb1'],[66,30,'#ffd23f'],[80,27,'#ff6fae'],[94,30,'#9fe8ff'],[108,40,'#ff8fb1']].forEach(([x, y, c]) => {
       for (let k = 0; k < 5; k++){ const a = k*Math.PI*2/5; g.fillStyle = c; g.beginPath(); g.arc(x + Math.cos(a)*4.5, y + Math.sin(a)*4.5, 4, 0, 7); g.fill(); }
@@ -1078,12 +1090,13 @@ function musicEra(era){ mStyle = STYLES[themeOf(era).key]; }
 const $ = id => document.getElementById(id);
 let state = 'ready', speed = CFG.startSpeed, dist = 0, chocs = 0, golds = 0, eraIdx = 0, nextEraAt = CFG.eraEvery, portalZ = null;
 let nextRow = 28, nextDeco = 0, shake = 0, magnet = 0, time = 0, crowDrop = 8, dustT = 0;
-let best = 0, total = 0, storySeen = false;
-try { best = +localStorage.getItem('tr_best') || 0; total = +localStorage.getItem('tr_total') || 0; storySeen = localStorage.getItem('tr_story') === '1'; } catch(e){}
+let best = 0, total = 0, storySeen = false, ends = 0, endingNow = false;
+try { best = +localStorage.getItem('tr_best') || 0; total = +localStorage.getItem('tr_total') || 0; storySeen = localStorage.getItem('tr_story') === '1'; ends = +localStorage.getItem('tr_end') || 0; } catch(e){}
 
 function restore(){
-  const pct = Math.min(100, Math.floor(total / CFG.goal * 100));
+  const pct = Math.max(0, Math.min(100, Math.floor((total - CFG.goal*ends) / CFG.goal * 100)));
   ['', '2'].forEach(s => { $('restoreTxt' + s).textContent = pct + '%'; $('restoreBar' + s).style.width = pct + '%'; });
+  document.querySelectorAll('.rLbl').forEach(e => e.textContent = ends ? `${ends + 1}회차 · 시계탑 복구율` : '시계탑 복구율');
   return pct;
 }
 
@@ -1119,7 +1132,7 @@ function applyTheme(era, announce){
 // 생성 위치(z)에 도착할 때의 시대 모양으로 만든다
 const bossPending = () => isBossStage(eraIdx) && !bossDone;
 const eraAtSpawn = () => (nextEraAt - dist < -CFG.spawnZ && !bossPending()) ? eraIdx + 1 : eraIdx;
-const speedAt = d => Math.min(CFG.maxSpeed, CFG.startSpeed + CFG.speedGain * d / (d + CFG.speedHalf));
+const speedAt = d => Math.min(CFG.maxSpeed, CFG.startSpeed + CFG.speedGain * d / (d + CFG.speedHalf)) * (1 + 0.04*Math.min(3, ends));   // 회차마다 4%씩 빨라져요
 
 function spawnChoc(lane, z, y, gold){
   const c = take(gold ? 'gold' : 'choc', () => buildChoc(gold));
@@ -1421,6 +1434,7 @@ function fireShot(){
   SFX.throwIt();
 }
 
+let bonusT = 0, rainT = 0, bonusSec = 0;
 let mode = 'run', bossNo = 0, bossDone = false, bossHP = 0, bossMax = 0, bossAtk = 0, bombDone = false, bossPose = 'idle', bossPoseT = 0, bossOutT = 0, bonus = 0;
 const isBossStage = e => (e + 1) % 3 === 0;
 function updateBossHud(){ $('bossHp').style.width = (bossHP / bossMax * 100) + '%'; $('bossHpTxt').textContent = `${bossHP} / ${bossMax}`; }
@@ -1513,7 +1527,19 @@ function updateBoss(dt, playing){
     boss.material.rotation += dt*10; boss.position.y += dt*6;
     const k = Math.max(0.01, 1 - bossOutT/1.4); boss.scale.set(BOSS_W*k, BOSS_H*k, 1);
     if (bossOutT > 1.4){ boss.visible = false; bossTag.visible = false; }
-    if (bossOutT > 1.8){ mode = 'run'; bossDone = true; nextEraAt = dist + 75; spawnPortal(-75); }
+    if (bossOutT > 1.8){ mode = 'bonus'; bonusT = 10; rainT = 0; bossDone = true; showBanner('🍫 보너스 타임! 🍫', '10초 동안 하늘에서 초콜릿 비가 쏟아져요!'); SFX.gold(); tintFlash('#ffd23f'); sayOn(seeunSay, '와! 초콜릿 비다!'); }
+  } else if (mode === 'bonus' && playing){
+    // 보너스 스테이지: 장애물 없이 초콜릿 비
+    bonusT -= dt; rainT -= dt;
+    while (rainT <= 0){
+      rainT += 0.085;
+      const c = spawnChoc((Math.random()*3)|0, -rnd(22, 46), 0.9 + (Math.random() < 0.3 ? 1.4 : 0), Math.random() < 0.07);
+      Object.assign(c.userData, { falling:true, vy:0 }); c.position.y = rnd(7, 12);
+    }
+    const sec = Math.ceil(bonusT);
+    if (sec !== bonusSec && sec <= 3 && sec > 0) popup(`보너스 ${sec}초!`, '#ffd23f');
+    bonusSec = sec;
+    if (bonusT <= 0){ mode = 'run'; nextEraAt = dist + 75; spawnPortal(-75); popup('보너스 끝! 다시 출발~', '#9fe8ff'); }
   }
   bossPoseT -= dt;
   const pose = mode === 'bossOut' ? 'dizzy' : bossPoseT > 0 ? bossPose : ((time*2.5|0) % 2 ? 'idle' : 'chomp');
@@ -1792,7 +1818,8 @@ const saveWallet = () => { try { localStorage.setItem('tr_wallet', wallet); } ca
 const saveCos = () => { try { localStorage.setItem('tr_cos', JSON.stringify(COS)); localStorage.setItem('tr_up', JSON.stringify(UP)); } catch(e){} };
 const SHOP = {
   jersey:[ ['blue','파란 유니폼',0], ['red','빨간 유니폼',150], ['pink','분홍 유니폼',200], ['green','초록 유니폼',200], ['purple','보라 유니폼',250], ['mint','민트 유니폼',250], ['choco','초코 유니폼',300], ['gold','황금 유니폼',400] ],
-  acc:[ ['ribbon','빨간 리본',0], ['star','별 머리핀',150], ['cat','고양이 귀',250], ['flower','꽃 화관',300], ['puppy','강아지 귀',350], ['crown','왕관',400], ['helmet','안전모',450] ],
+  acc:[ ['ribbon','빨간 리본',0], ['star','별 머리핀',150], ['cat','고양이 귀',250], ['flower','꽃 화관',300], ['puppy','강아지 귀',350], ['crown','왕관',400], ['helmet','안전모',450], ['clock','시계탑 왕관',-1] ],
+  dog:[ ['bandana','포도 반다나',0], ['glasses','멋쟁이 선글라스',200], ['hat','생일 고깔모자',250], ['cape','슈퍼 망토',300], ['wings','천사 날개',500] ],
   shoe:[ ['basic','기본 운동화',0], ['spring','스프링 신발',250], ['feather','깃털 신발',400], ['magnet','초코 자석 신발',600] ],
   ride:Object.keys(RIDES).map(k => [k, RIDES[k].name, RIDES[k].price]),
   up:[ ['magnet','자석 시간 +2초'], ['shield','방패 시간 +5초'], ['rocket','로켓 시간 +1.5초'], ['podo','포도 깨물기 +1번'], ['quiz','부활 문제 시간 +2초'] ],
@@ -1800,7 +1827,7 @@ const SHOP = {
 const UP_PRICE = [200, 400];
 function walletText(){ return `🍫 내 초콜릿 ${wallet.toLocaleString()}개`; }
 let PREV = null, SEL = null;   // 미리보기 중인 꾸미기 · 고른 아이템
-const SHOP_KEYS = [['ride', '탈것 (타면 더 빨라져요)'], ['shoe', '신발 (특별한 힘이 있어요)'], ['acc', '머리 장식 (특별한 힘이 있어요)'], ['jersey', '유니폼 색 (모양만 바뀌어요)']];
+const SHOP_KEYS = [['ride', '탈것 (타면 더 빨라져요)'], ['shoe', '신발 (특별한 힘이 있어요)'], ['acc', '머리 장식 (특별한 힘이 있어요)'], ['dog', '포도 옷 (포도에게 특별한 힘이 생겨요)'], ['jersey', '유니폼 색 (모양만 바뀌어요)']];
 function shopInfo(key, id){ const it = SHOP[key].find(x => x[0] === id); return { name:it[1], price:it[2], owned:COS.owned.includes(key + ':' + id), on:COS[key] === id, spd:key === 'ride' ? RIDES[id].spd : 0, perk:PERK[key + ':' + id] || '' }; }
 function drawPreview(){
   const c = $('prevCv'), g = c.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 200, 270);
@@ -1812,15 +1839,16 @@ function drawPreview(){
   COS.jersey = keep.jersey; COS.acc = keep.acc; COS.shoe = keep.shoe;
   if (PREV.ride !== 'none'){ const R = RIDES[PREV.ride]; g.drawImage(getRideTex(PREV.ride).image, 0, 178, 200, 90); g.drawImage(tc, 20, 178 + R.top - 4 - 200, 160, 200); }
   else g.drawImage(tc, 20, 62, 160, 200);
+  { const kd = COS.dog; COS.dog = PREV.dog; const [dc, dg] = canvas(200, 170); drawPoodle(dg, 'run0'); COS.dog = kd; g.drawImage(dc, 112, 176, 110, 94); }
   // 설명 · 버튼
   const btn = $('prevBtn');
-  if (!SEL){ $('prevName').textContent = '지금 세은이 모습'; $('prevInfo').textContent = '아이템을 누르면 입어 본 모습을 미리 볼 수 있어요.'; btn.hidden = true; return; }
+  if (!SEL){ $('prevName').textContent = '지금 세은이와 포도 모습'; $('prevInfo').textContent = '아이템을 누르면 입어 본 모습을 미리 볼 수 있어요.'; btn.hidden = true; return; }
   const I = shopInfo(SEL.key, SEL.id);
   $('prevName').textContent = I.name;
   $('prevInfo').textContent = (I.spd ? `달리기 속도 +${Math.round(I.spd*100)}% · ` : '') + (I.perk ? `✨ ${I.perk} · ` : '') + (I.on ? '착용 중이에요' : I.owned ? '가지고 있어요' : `가격 🍫 ${I.price}` + (wallet < I.price ? ` (초콜릿 ${I.price - wallet}개 부족)` : ''));
   btn.hidden = false;
-  btn.textContent = I.on ? '착용 중' : I.owned ? '착용하기' : `🍫 ${I.price} 사고 착용`;
-  btn.disabled = I.on || (!I.owned && wallet < I.price);
+  btn.textContent = I.on ? '착용 중' : I.owned ? '착용하기' : I.price < 0 ? '🔒 시계탑을 고치면 받아요' : `🍫 ${I.price} 사고 착용`;
+  btn.disabled = I.on || (!I.owned && (I.price < 0 || wallet < I.price));
 }
 function renderShop(){
   $('shopWallet').textContent = walletText();
@@ -1833,7 +1861,7 @@ function renderShop(){
       const it = document.createElement('button'); it.type = 'button';
       it.className = 'shopItem pick' + (I.on ? ' on' : '') + (sel ? ' sel' : '');
       const a = document.createElement('b'); a.textContent = I.name;
-      const sp = document.createElement('span'); sp.textContent = (I.on ? '착용 중' : I.owned ? '보유 중' : `🍫 ${I.price}`) + (I.spd ? ` · 속도 +${Math.round(I.spd*100)}%` : '');
+      const sp = document.createElement('span'); sp.textContent = (I.on ? '착용 중' : I.owned ? '보유 중' : I.price < 0 ? '🔒 시계탑 엔딩 보상' : `🍫 ${I.price}`) + (I.spd ? ` · 속도 +${Math.round(I.spd*100)}%` : '');
       if (I.perk){ const pk = document.createElement('i'); pk.className = 'perk'; pk.textContent = '✨ ' + I.perk; it.append(a, sp, pk); }
       if (!I.perk) it.append(a, sp);
       it.addEventListener('click', () => { PREV[key] = id; SEL = { key, id }; drawPreview(); renderShop(); });
@@ -1853,12 +1881,12 @@ function renderShop(){
 $('prevBtn').addEventListener('click', () => {
   if (!SEL) return;
   const { key, id } = SEL, I = shopInfo(key, id);
-  if (!I.owned){ if (wallet < I.price) return; wallet -= I.price; COS.owned.push(key + ':' + id); saveWallet(); SFX.gold(); popup(`${I.name} 구매!`, '#ffd23f', true); }
-  COS[key] = id; saveCos(); if (key === 'ride') setRide(); else rebuildFrames();
+  if (!I.owned){ if (I.price < 0 || wallet < I.price) return; wallet -= I.price; COS.owned.push(key + ':' + id); saveWallet(); SFX.gold(); popup(`${I.name} 구매!`, '#ffd23f', true); }
+  COS[key] = id; saveCos(); if (key === 'ride') setRide(); else if (key === 'dog') rebuildPodo(); else rebuildFrames();
   renderShop(); drawPreview();
 });
-$('prevReset').addEventListener('click', () => { PREV = { jersey:COS.jersey, acc:COS.acc, ride:COS.ride, shoe:COS.shoe }; SEL = null; renderShop(); drawPreview(); });
-function openShop(){ PREV = { jersey:COS.jersey, acc:COS.acc, ride:COS.ride, shoe:COS.shoe }; SEL = null; showOnly('shopOv'); renderShop(); drawPreview(); }
+$('prevReset').addEventListener('click', () => { PREV = { jersey:COS.jersey, acc:COS.acc, ride:COS.ride, shoe:COS.shoe, dog:COS.dog }; SEL = null; renderShop(); drawPreview(); });
+function openShop(){ PREV = { jersey:COS.jersey, acc:COS.acc, ride:COS.ride, shoe:COS.shoe, dog:COS.dog }; SEL = null; showOnly('shopOv'); renderShop(); drawPreview(); }
 
 const MISSIONS = [
   { id:'choc150', t:'초콜릿 150개 모으기', k:'chocs', n:150, r:50, sum:true },
@@ -2043,6 +2071,25 @@ function drawPoodle(g, pose){
     for (const [x, y, r] of list){ g.beginPath(); g.arc(x - r*0.25, y - r*0.1, r*0.45, 3.6, 5.6); g.stroke(); }
   };
   const run = pose === 'run1' ? 1 : pose === 'run0' ? -1 : 0, bite = pose === 'bite';
+  const OUT = COS.dog || 'bandana';
+  if (OUT === 'wings'){   // 천사 날개 (몸 양옆으로 펼침)
+    const fl = run*4;
+    [-1, 1].forEach(d => {
+      g.save(); g.translate(100, 0); g.scale(d, 1);
+      g.fillStyle = '#ffffff'; g.strokeStyle = '#8fb3d9'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(20, 104); g.quadraticCurveTo(52, 48 - fl, 96, 56 - fl); g.quadraticCurveTo(84, 72, 92, 80); g.quadraticCurveTo(76, 86, 84, 98); g.quadraticCurveTo(64, 102, 70, 114); g.quadraticCurveTo(44, 118, 20, 116); g.closePath(); g.fill(); g.stroke();
+      g.strokeStyle = 'rgba(143,179,217,.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(32, 104); g.quadraticCurveTo(56, 80, 80, 70); g.moveTo(32, 110); g.quadraticCurveTo(52, 98, 72, 94); g.stroke();
+      g.restore();
+    });
+  }
+  if (OUT === 'cape'){   // 빨간 슈퍼 망토 (몸 뒤로 넓게)
+    const fl = run*5;
+    g.fillStyle = '#e0213b'; g.strokeStyle = '#8a0f22'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(70, 92); g.lineTo(130, 92);
+    g.quadraticCurveTo(160, 120, 172 + fl, 162); g.quadraticCurveTo(156, 154, 142, 166); g.quadraticCurveTo(122, 156, 100, 166); g.quadraticCurveTo(78, 156, 58, 166); g.quadraticCurveTo(44, 154, 28 - fl, 162);
+    g.quadraticCurveTo(40, 120, 70, 92); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.moveTo(74, 96); g.quadraticCurveTo(50, 124, 40, 156); g.lineTo(48, 156); g.quadraticCurveTo(58, 124, 80, 98); g.closePath(); g.fill();
+  }
   // 꼬리 방울
   puffs([[150 + run*3, 96, 11]], FUR);
   // 다리 + 발 방울
@@ -2058,6 +2105,7 @@ function drawPoodle(g, pose){
   g.beginPath(); g.moveTo(72, 94); g.quadraticCurveTo(100, 104, 128, 94); g.lineTo(100, 124); g.closePath(); g.fill(); g.stroke();
   g.fillStyle = '#a874e0'; [[96, 104], [104, 104], [100, 111], [92, 98], [108, 98]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fill(); });
   g.fillStyle = '#4caf50'; g.beginPath(); g.ellipse(103, 95, 4, 2, -0.5, 0, 7); g.fill();
+  if (OUT === 'cape'){ g.fillStyle = '#ffd23f'; g.strokeStyle = '#a86b00'; g.lineWidth = 2; g.beginPath(); for (let k = 0; k < 10; k++){ const r = k % 2 ? 4 : 9, an = -Math.PI/2 + k*Math.PI/5; g.lineTo(72 + Math.cos(an)*r, 94 + Math.sin(an)*r); } g.closePath(); g.fill(); g.stroke(); }
   // 귀 (길고 복슬복슬)
   const ew = bite ? -4 : 0;
   puffs([[60 + ew, 66, 14], [56 + ew, 82, 13], [60 + ew, 97, 11]], SH);
@@ -2066,10 +2114,18 @@ function drawPoodle(g, pose){
   puffs([[100, 36, 15], [88, 42, 12], [112, 42, 12]], FUR);
   puffs([[80, 64, 20], [120, 64, 20], [100, 58, 24], [100, 78, 22]], FUR);
   // 정수리 리본
+  if (OUT !== 'hat'){
   g.fillStyle = '#ff6fae'; g.strokeStyle = '#b3306e'; g.lineWidth = 2.5;
   g.beginPath(); g.moveTo(100, 30); g.lineTo(86, 22); g.lineTo(88, 38); g.closePath(); g.fill(); g.stroke();
   g.beginPath(); g.moveTo(100, 30); g.lineTo(114, 22); g.lineTo(112, 38); g.closePath(); g.fill(); g.stroke();
   g.fillStyle = '#ffd1e6'; g.beginPath(); g.arc(100, 30, 4, 0, 7); g.fill();
+  } else {   // 생일 고깔모자
+    g.fillStyle = '#4fc3f7'; g.strokeStyle = '#1d5f8a'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(84, 36); g.lineTo(106, 0); g.lineTo(118, 34); g.closePath(); g.fill(); g.stroke();
+    g.save(); g.clip(); g.fillStyle = '#ffd23f'; for (let k = 0; k < 4; k++){ g.save(); g.translate(100, 6 + k*9); g.rotate(-0.35); g.fillRect(-30, 0, 60, 4); g.restore(); } g.restore();
+    g.fillStyle = '#ff6fae'; g.beginPath(); g.arc(106, 2, 6, 0, 7); g.fill();
+    g.fillStyle = '#ffffff'; [[88, 34], [96, 35], [104, 35], [112, 34]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.fill(); });
+  }
   // 주둥이
   g.fillStyle = '#ecd2b0'; g.beginPath(); g.ellipse(100, 84, 15, 11, 0, 0, 7); g.fill();
   // 눈
@@ -2078,6 +2134,12 @@ function drawPoodle(g, pose){
     if (!bite){ g.fillStyle = '#fff'; g.beginPath(); g.arc(x + 2.5, 63, 2.8, 0, 7); g.fill(); g.beginPath(); g.arc(x - 2, 69, 1.4, 0, 7); g.fill(); }
   };
   eye(86); eye(114);
+  if (OUT === 'glasses'){   // 멋쟁이 선글라스
+    g.fillStyle = '#1a1a2e'; g.strokeStyle = '#ff6fae'; g.lineWidth = 2.5;
+    [86, 114].forEach(x => { g.beginPath(); g.ellipse(x, 66, 12, 9, 0, 0, 7); g.fill(); g.stroke(); });
+    g.beginPath(); g.moveTo(98, 64); g.lineTo(102, 64); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.6)'; [80, 108].forEach(x => { g.beginPath(); g.ellipse(x, 62, 4, 2, -0.5, 0, 7); g.fill(); });
+  }
   if (bite){ g.strokeStyle = '#2a1608'; g.lineWidth = 3; g.beginPath(); g.moveTo(78, 56); g.lineTo(92, 60); g.moveTo(122, 56); g.lineTo(108, 60); g.stroke(); }
   // 볼
   g.fillStyle = 'rgba(255,120,150,.45)'; g.beginPath(); g.ellipse(76, 80, 6, 4, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(124, 80, 6, 4, 0, 0, 7); g.fill();
@@ -2094,8 +2156,12 @@ function drawPoodle(g, pose){
     g.fillStyle = '#ff7a95'; g.beginPath(); g.ellipse(101, 92, 4.5, 5.5, 0, 0, 7); g.fill();
   }
 }
-const PODO_F = {};
-['run0', 'run1', 'bite'].forEach(p => { const [c, g] = canvas(200, 170); drawPoodle(g, p); PODO_F[p] = new THREE.CanvasTexture(c); });
+const PODO_F = {}, PODO_G = {};
+['run0', 'run1', 'bite'].forEach(p => { const [c, g] = canvas(200, 170); drawPoodle(g, p); PODO_F[p] = new THREE.CanvasTexture(c); PODO_G[p] = g; });
+function rebuildPodo(){   // 포도 옷을 바꾸면 다시 그리기
+  for (const p in PODO_F){ const g = PODO_G[p], c = g.canvas; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.restore(); drawPoodle(g, p); PODO_F[p].needsUpdate = true; }
+  const im = $('sayR') && $('sayR').querySelector('img'); if (im) im.removeAttribute('src');
+}
 const PODO_H = 1.25, PODO_W = PODO_H*200/170;
 const podo = new THREE.Sprite(new THREE.SpriteMaterial({ map:PODO_F.run0, transparent:true, alphaTest:0.05, fog:false }));
 podo.center.set(0.5, 0); podo.scale.set(PODO_W, PODO_H, 1); podo.visible = false; scene.add(podo);
@@ -2169,15 +2235,19 @@ function gotBone(o){
   fxSpark(o.position.x, o.position.y, 0.2, [0xd8b4ff, 0xffffff, 0xff8fd0], 12, 5, 0.6);
   sayOn(seeunSay, '포도야 도와줘!');
   SFX.gold();
-  if (mode === 'boss' && dog.st === 'off') setTimeout(callPodo, 450);
+  if (mode === 'boss' && dogFree()) setTimeout(callPodo, 450);
   else if (mode === 'boss'){ dog.queue++; sayOn(podoSay, '멍! 또 갈게!'); }
   else popup(`멍! +${addBonus(50)}`, '#d8b4ff');
 }
 // 포도 움직임: 등장 → 먹깨비에게 달려감 → 점프해서 깨물기(2번) → 돌아가기
-const dog = { st:'off', t:0, x:0, y:0, z:0, sx:0, sz:0, hits:0, queue:0 };
+const dog = { st:'off', t:0, x:0, y:0, z:0, sx:0, sz:0, hits:0, queue:0, cd:8, hop:0, tgt:null, tph:0, got:0 };
+const dogFree = () => dog.st === 'follow' || dog.st === 'fetch' || dog.st === 'fetchBack';
+const dogSideX = () => P.x + (P.lane === 2 ? -1.15 : 1.15);
+function podoJoin(){ Object.assign(dog, { st:'follow', t:0, x:dogSideX(), y:0, z:0.4, queue:0, cd:rnd(6, 9), hop:0, tgt:null }); podo.visible = true; podoTag.visible = false; }
 function callPodo(){
   if (state !== 'play' || mode !== 'boss') return;
-  Object.assign(dog, { st:'enter', t:0, x:P.x + (P.lane === 2 ? -1.3 : 1.3), y:0, z:4.5, hits:0 });
+  if (!dogFree()){ if (dog.st === 'off') podoJoin(); else return; }
+  Object.assign(dog, { st:'dash', t:0, sx:dog.x, sz:dog.z, hits:0, tgt:null });
   podo.visible = podoTag.visible = true; bark();
   sayOn(podoSay, '멍멍! 포도가 갈게!');
   fxSpark(dog.x, 0.6, dog.z - 1, [0xd8b4ff, 0xffffff], 14, 4, 0.6);
@@ -2202,12 +2272,47 @@ function podoUpdate(dt, move, playing){
   dog.t += dt;
   const bx = boss.position.x, bz = boss.position.z;
   let pose = ((time*10)|0) % 2 ? 'run1' : 'run0';
-  if (dog.st === 'enter'){
-    const k = Math.min(1, dog.t/0.55);
-    dog.z = 4.5 + (-1.5 - 4.5)*k; dog.y = Math.abs(Math.sin(dog.t*14))*0.35;
-    if (k >= 1){ dog.st = 'dash'; dog.t = 0; dog.sx = dog.x; dog.sz = dog.z; bark(); }
+  // 선글라스: 보스전에서 뼈다귀 없이도 12초마다 스스로 출동
+  if (playing && mode === 'boss' && has('dog', 'glasses') && dogFree() && (dog.cd -= dt) <= 0){ dog.cd = 12; sayOn(podoSay, '멍! 내가 알아서 갈게!'); callPodo(); }
+  if (dog.st === 'follow'){
+    // 세은이 옆에서 같이 달리기 (장애물이 오면 폴짝)
+    dog.x += (dogSideX() - dog.x)*Math.min(1, 10*dt); dog.z += (0.4 - dog.z)*Math.min(1, 6*dt);
+    if (dog.hop <= 0 && playing) for (const o of active){ const u = o.userData; if ((u.kind === 'obs') && o.position.z > -2.2 && o.position.z < -0.4 && Math.abs(o.position.x - dog.x) < 1.6){ dog.hop = 0.55; break; } }
+    if (dog.hop > 0){ dog.hop -= dt; dog.y = Math.sin(Math.max(0, dog.hop)/0.55*Math.PI)*1.5; }
+    else dog.y = P.y*0.5 + (playing ? Math.abs(Math.sin(time*14))*0.22 : 0);
+    // 초콜릿 물어오기 (달리기 중에만)
+    if (playing && mode === 'run' && (dog.cd -= dt) <= 0){
+      const list = active.filter(o => o.userData.kind === 'choc' && !o.userData.falling && o.position.z < -7 && o.position.z > -26);
+      if (list.length){ const t = list[(Math.random()*list.length)|0]; Object.assign(dog, { st:'fetch', t:0, tgt:t, tph:t.userData.ph, got:0 }); bark(); dog.cd = has('dog', 'cape') ? rnd(4, 6) : rnd(7, 10); }
+      else dog.cd = 0.5;   // 근처에 초콜릿이 없으면 조금 뒤에 다시 찾기
+    }
+  } else if (dog.st === 'fetch'){
+    const t = dog.tgt, ok = t && active.includes(t) && t.userData.ph === dog.tph;
+    if (!ok || mode !== 'run'){ dog.st = 'fetchBack'; dog.t = 0; dog.sx = dog.x; dog.sz = dog.z; }
+    else {
+      const sp = 26*dt;   // 길보다 빠르게 앞으로 달려가요
+      dog.x += Math.sign(t.position.x - dog.x)*Math.min(Math.abs(t.position.x - dog.x), sp*0.6);
+      dog.z += Math.sign(t.position.z - dog.z)*Math.min(Math.abs(t.position.z - dog.z), sp);
+      dog.y = Math.abs(Math.sin(dog.t*16))*0.45;
+      if ((dog.t*30|0) % 2) fxSpark(dog.x, 0.3, dog.z + 0.3, 0xffd23f, 1, 0.5, 0.35, 0.45, true);
+      if (Math.abs(t.position.z - dog.z) < 0.8 && Math.abs(t.position.x - dog.x) < 0.9){
+        // 근처 초콜릿까지 한꺼번에 덥석
+        let n = 0;
+        for (let i = active.length - 1; i >= 0; i--){ const o = active[i]; if (o.userData.kind === 'choc' && !o.userData.falling && Math.abs(o.position.x - t.position.x) < 0.5 && Math.abs(o.position.z - t.position.z) < 6){ fxSpark(o.position.x, o.position.y, o.position.z, [0xffd23f, 0xffffff], 4, 3, 0.4); release(i); n++; } }
+        dog.got = n*(has('dog', 'hat') ? 2 : 1); bark();
+        dog.st = 'fetchBack'; dog.t = 0; dog.sx = dog.x; dog.sz = dog.z;
+      }
+    }
+  } else if (dog.st === 'fetchBack'){
+    const k = Math.min(1, dog.t/0.7);
+    dog.x = dog.sx + (dogSideX() - dog.sx)*k; dog.z = dog.sz + (0.4 - dog.sz)*k; dog.y = Math.abs(Math.sin(dog.t*14))*0.35;
+    if (k >= 1){
+      dog.st = 'follow'; dog.t = 0;
+      if (dog.got > 0 && state === 'play'){ chocs += dog.got; RUN.chocs += dog.got; SFX.choc(); popup(`포도가 초콜릿 ${dog.got}개 물어왔어요! 🐾`, '#ffd23f'); sayOn(podoSay, '멍멍! 초콜릿 가져왔어!'); }
+      dog.got = 0;
+    }
   } else if (dog.st === 'dash'){
-    const k = Math.min(1, dog.t/0.9), tz = bz + 3;
+    const k = Math.min(1, dog.t/(has('dog', 'wings') ? 0.5 : 0.9)), tz = bz + 3;
     dog.x = dog.sx + (bx - dog.sx)*k; dog.z = dog.sz + (tz - dog.sz)*k; dog.y = Math.abs(Math.sin(dog.t*16))*0.45;
     if ((dog.t*30|0) % 2) fxSpark(dog.x, 0.3, dog.z + 0.3, 0xd8b4ff, 1, 0.5, 0.35, 0.45, true);
     if (mode !== 'boss'){ dog.st = 'back'; dog.t = 0; dog.sx = dog.x; dog.sz = dog.z; }
@@ -2225,15 +2330,16 @@ function podoUpdate(dt, move, playing){
     if ((dog.hits >= bites && dog.t > 0.12 + bites*0.3 + 0.2) || (mode !== 'boss' && dog.hits > 0 && dog.t > 0.4)){ dog.st = 'back'; dog.t = 0; dog.sx = dog.x; dog.sz = dog.z; }
   } else if (dog.st === 'back'){
     const k = Math.min(1, dog.t/0.8);
-    dog.z = dog.sz + (5 - dog.sz)*k; dog.x = dog.sx + ((P.lane === 2 ? P.x - 1.3 : P.x + 1.3) - dog.sx)*k;
+    dog.z = dog.sz + (0.4 - dog.sz)*k; dog.x = dog.sx + (dogSideX() - dog.sx)*k;
     dog.y = Math.max(0, (dog.y > 0.5 ? dog.y - dt*12 : 0)) + Math.abs(Math.sin(dog.t*14))*0.3;
     if (k >= 1){
-      dog.st = 'off'; podo.visible = podoTag.visible = false;
+      dog.st = 'follow'; dog.t = 0; dog.cd = Math.max(dog.cd, 4); podoTag.visible = false;
       if (dog.queue > 0 && mode === 'boss'){ dog.queue--; callPodo(); }
       else if (state === 'play') sayOn(seeunSay, '고마워, 포도야!');
     }
   }
   podo.material.map = PODO_F[pose];
+  podoTag.visible = !(dog.st === 'follow' || dog.st === 'fetchBack');
   // 멀리(먹깨비 쪽) 갈수록 크게 그려서 잘 보이게
   const big = 1 + Math.min(1, Math.max(0, -dog.z/22))*2.4;
   podo.scale.set(PODO_W*big, PODO_H*big, 1);
@@ -2266,7 +2372,7 @@ function start(){
   audioOn();
   if (!storySeen){ openStory(true); return; }
   reset(); state = 'play'; showOnly(null);
-  $('hud').hidden = false; $('pauseBtn').hidden = false;
+  $('hud').hidden = false; $('pauseBtn').hidden = false; podoJoin();
   applyTheme(0, true); SFX.caw();
   musicEra(0); musicStart(true);
   if (has('acc', 'helmet')){ shieldT = 10; popup('🪖 안전모 방패!', '#38c9ff'); }
@@ -2362,22 +2468,28 @@ function finishGame(type){
   const before = total; total += earn;
   wallet += earn; const misGot = missionsAfterRun();
   if (isBest) best = score;
-  try { localStorage.setItem('tr_best', best); localStorage.setItem('tr_total', total); } catch(e){}
+  endingNow = total >= CFG.goal*(ends + 1);
+  if (endingNow){   // 시계탑 복구 완료! 엔딩 + 보상, 다음 회차로
+    ends++; total = Math.min(total, CFG.goal*ends + CFG.goal/2);
+    wallet += 1000; if (!COS.owned.includes('acc:clock')) COS.owned.push('acc:clock'); saveCos();
+    try { localStorage.setItem('tr_end', ends); } catch(e){}
+  }
+  try { localStorage.setItem('tr_best', best); localStorage.setItem('tr_total', total); localStorage.setItem('tr_wallet', wallet); } catch(e){}
   setTimeout(() => {
     const f = $('final'); f.textContent = '';
     [['점수', score + (isBest ? '  최고 기록!' : '')], ['거리', Math.floor(dist) + ' m'], ['초콜릿', chocs + (golds ? ` (황금 ${golds})` : '')], ['최대 콤보', RUN.maxCombo], ['산수 문 정답', RUN.gates + '번'], ['물리친 먹깨비', bossNo], ['산수로 부활', revives + '번'], ['도착한 시대', `${eraIdx+1}장 · ${themeOf(eraIdx).name}`]]
       .forEach(([k, v]) => { const a = document.createElement('div'); a.textContent = k; const b = document.createElement('span'); b.textContent = v; f.append(a, b); });
     const pct = restore();
-    $('overTitle').textContent = pct >= 100 ? '세은이가 시계탑을 고쳤어요!' : mode === 'boss' ? '먹깨비에게 당했어요!' : '세은이가 까마귀를 놓쳤어요!';
-    $('endMsg').textContent = before < CFG.goal && total >= CFG.goal
-      ? '째깍째깍! 되찾은 초콜릿으로 코코아 시계탑이 다시 움직이기 시작했어요. (엔딩 달성)'
-      : pct >= 100 ? '시계탑은 다시 돌아가지만, 까마귀는 아직 어딘가로 도망치는 중이에요.'
-      : `시계탑을 고치려면 초콜릿이 ${CFG.goal - total}개 더 필요해요.`;
+    $('overTitle').textContent = endingNow ? '세은이가 시계탑을 고쳤어요!' : mode === 'boss' ? '먹깨비에게 당했어요!' : '세은이가 까마귀를 놓쳤어요!';
+    $('endMsg').textContent = endingNow
+      ? `째깍째깍! 코코아 시계탑이 다시 움직여요! 엔딩 보상: 초콜릿 1,000개 + 시계탑 왕관 (이제 ${ends + 1}회차)`
+      : `시계탑을 고치려면 초콜릿이 ${CFG.goal*(ends + 1) - total}개 더 필요해요.`;
     $('tip').textContent = tip;
     $('misDone').textContent = misGot.length ? '미션 완료! ' + misGot.join(' · ') : ''; refreshWallet();
     lastRun = { score, dist:Math.floor(dist), boss:bossNo, saved:false };
     $('rankReg').hidden = score <= 0; $('rankMsg').textContent = ''; $('rankSave').disabled = false; $('rankName').value = rankNameSaved;
     showOnly('overOv'); $('pauseBtn').hidden = true;
+    if (endingNow) playEnding();
   }, 200);
 }
 function setPause(on){
@@ -2388,13 +2500,29 @@ function setPause(on){
 /* 스토리 */
 let storyI = 0, storyThenPlay = false, storyList = STORY, storyCb = null;
 function openStory(thenPlay){ storyI = 0; storyThenPlay = thenPlay; storyList = STORY; storyCb = null; showOnly('storyOv'); renderStory(); }
+const ENDING = [
+  { who:'내레이션', c:'#ffd23f', t:"째깍… 째깍째깍! 세은이가 모은 초콜릿이 시계탑 속으로 쏟아져 들어가자, 멈춰 있던 톱니바퀴가 다시 돌기 시작했어요!" },
+  { who:'내레이션', c:'#ffd23f', t:"뎅- 뎅- 정오의 종이 울리고, 코코아 시계탑 꼭대기에서 초콜릿 분수가 하늘 높이 솟아올랐어요!" },
+  { who:'포도', c:'#c9a2ff', t:"멍멍! 멍! (꼬리를 붕붕 흔들며 초콜릿 분수 주위를 빙글빙글 돈다)" },
+  { who:'먹깨비', c:'#a6d8fa', t:"우와… 나도 조금만 먹으면 안 될까? 이제 장난 안 칠게, 진짜야!" },
+  { who:'세은', c:'#7fb2ff', t:"좋아! 마을 사람들이랑 다 같이 나눠 먹자! 포도야, 정말 고마워!" },
+  { who:'내레이션', c:'#ffd23f', t:"엔딩 보상: 초콜릿 1,000개와 '시계탑 왕관'을 받았어요! 그런데 저 멀리서 까마귀가 또 태엽을 노리고 있어요… 다음 회차에서는 까마귀가 조금 더 빨라져요!" },
+];
+function playEnding(){
+  const box = document.createElement('div'); box.id = 'confetti';
+  const COLS = ['#ffd23f', '#ff6fae', '#7fb2ff', '#7cd957', '#c9a2ff', '#ff8f3d'];
+  for (let i = 0; i < 70; i++){ const sp = document.createElement('i'); sp.style.left = Math.random()*100 + '%'; sp.style.background = COLS[i % COLS.length]; sp.style.animationDelay = (Math.random()*3).toFixed(2) + 's'; sp.style.animationDuration = (2.6 + Math.random()*2).toFixed(2) + 's'; box.append(sp); }
+  document.body.append(box);
+  [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i === 3 ? 0.6 : 0.16, 'triangle', 0.12, i*0.16));
+  openDialog(ENDING, () => { box.remove(); showOnly('overOv'); refreshWallet(); });
+}
 function openDialog(list, cb){ storyI = 0; storyList = list; storyCb = cb; showOnly('storyOv'); renderStory(); }
 function renderStory(){
   const s = storyList[storyI];
   $('storyWho').textContent = s.who; $('storyWho').style.setProperty('--who', s.c);
   $('storyText').textContent = s.t;
   $('storyDots').innerHTML = storyList.map((_, i) => `<i class="${i === storyI ? 'on' : ''}"></i>`).join('');
-  $('nextBtn').textContent = storyI === storyList.length - 1 ? (storyCb ? '덤벼라!' : storyThenPlay ? '쫓아가자!' : '닫기') : '다음';
+  $('nextBtn').textContent = storyI === storyList.length - 1 ? (storyList === ENDING ? '와아, 축하해!' : storyCb ? '덤벼라!' : storyThenPlay ? '쫓아가자!' : '닫기') : '다음';
   if (storyList === STORY && storyI === 2) SFX.caw();
 }
 function endStory(){
