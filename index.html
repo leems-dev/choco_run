@@ -61,6 +61,17 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 .hero b{display:block;color:var(--acc);font-weight:400;font-size:20px}
 .hero span{font-size:14px;opacity:.92}
 @media(max-height:680px){.keys,.note{display:none}}
+/* 산수 부활 퀴즈 */
+#quizOv h1{font-size:clamp(30px,7vw,44px)}
+.qbox{background:#fff8ec;color:#2b1d5c;border:4px solid #2b1d5c;border-radius:20px;box-shadow:0 6px 0 #2b1d5c;padding:12px 22px;min-width:min(320px,86vw)}
+#qText{font-size:clamp(30px,8vw,42px);letter-spacing:1px}
+.qans{margin-top:6px;min-height:52px;font-size:38px;border-radius:12px;background:#efe3cf;color:#2b1d5c;display:flex;align-items:center;justify-content:center}
+.qans.ok{background:#9fe8b0}.qans.no{background:#ffb3b3}
+.pad{display:grid;grid-template-columns:repeat(3,72px);gap:8px}
+.pad button{font-size:26px;padding:0;min-height:54px}
+.pad .ghost{font-size:16px}
+#qMsg{min-height:1.4em;font-size:18px;color:#ffe2c2}
+@media(max-height:680px){.pad button{min-height:44px}.pad{gap:6px}#quizOv p{display:none}}
 /* 스토리 */
 #storyOv{justify-content:flex-end;padding-bottom:6vh;background:linear-gradient(transparent 30%,rgba(20,13,46,.92))}
 .panel{width:min(560px,100%);background:#fff8ec;color:#2b1d5c;border-radius:22px;padding:18px 20px 16px;box-shadow:0 8px 0 #2b1d5c;border:4px solid #2b1d5c;text-align:left;position:relative}
@@ -122,6 +133,17 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
     <div class="row"><button id="againBtn">다시 쫓아가기</button><button id="homeBtn" class="ghost">처음 화면</button></div>
   </div>
 
+  <div class="ov" id="quizOv" hidden>
+    <h1>앗, 부딪혔어요!</h1>
+    <p>산수 문제를 <b>한 번에</b> 맞히면 계속 달릴 수 있어요!</p>
+    <div class="qbox"><div id="qText"></div><div class="qans" id="qAns" aria-live="polite"></div></div>
+    <div class="pad" id="qPad">
+      <button>1</button><button>2</button><button>3</button><button>4</button><button>5</button><button>6</button><button>7</button><button>8</button><button>9</button>
+      <button class="ghost" data-k="del">지우기</button><button>0</button><button data-k="ok">확인</button>
+    </div>
+    <div id="qMsg"></div>
+  </div>
+
   <div class="ov" id="pauseOv" hidden>
     <h1>잠깐 쉬는 중</h1>
     <div class="row"><button id="resumeBtn">계속 달리기</button></div>
@@ -165,7 +187,7 @@ const THEMES = [
   { key:'castle', name:'중세 왕국', line:'성의 기사들이 초콜릿을 보물 창고에 숨기려 해!',
     skyTop:0x6d54c4, skyBot:0xffc48a, hemiS:0xffe6cc, hemiG:0x8a6a4a, sun:0xffcf98, sunI:0.95, side:0x7d9a4a, curb:0x9a8f7c, curbE:0, cloud:0xffe0c8, dust:'#cbbfa8', portal:0x4ef0ff },
   { key:'future', name:'미래 도시', line:'로봇들이 초콜릿을 연료로 쓰기 전에 되찾자!',
-    skyTop:0x08042a, skyBot:0x5a2a8a, hemiS:0x9a8aff, hemiG:0x221a44, sun:0xb8a8ff, sunI:0.6, side:0x1a1638, curb:0x4ef0ff, curbE:0.9, cloud:0x5a3c94, dust:'#4ef0ff', portal:0x7cff6b, stars:true },
+    skyTop:0x08042a, skyBot:0x5a2a8a, hemiS:0xc8c0ff, hemiG:0x3a3070, sun:0xd8ccff, sunI:0.85, side:0x1a1638, curb:0x4ef0ff, curbE:0.9, cloud:0x5a3c94, dust:'#4ef0ff', portal:0x7cff6b, stars:true },
 ];
 const themeOf = era => THEMES[((era % THEMES.length) + THEMES.length) % THEMES.length];
 
@@ -316,16 +338,22 @@ const OBST = {
       [-0.95, 0.95].forEach(x => { const w = mesh(G.cyl(0.48,0.48,0.14,10), mat(0x4a3220), x, 0.48); w.rotation.z = Math.PI/2; g.add(w); });
       g.add(mesh(G.cyl(0.4,0.4,0.9,10), mat(0x9a6a3a), -0.4, 1.95)); g.add(mesh(G.box(0.8,0.8,0.8), mat(0xc79a5a), 0.45, 1.9)); return g; },
   },
-  future:{
+  future:{   // 어두운 미래 도시에서도 잘 보이도록 밝은 몸체 + 빛나는 테두리
     low(){ const g = new THREE.Group();
-      [-0.9, 0.9].forEach(x => g.add(mesh(G.box(0.15,0.9,0.15), mat(0x55607a), x, 0.45)));
-      [0.4, 0.75].forEach(y => g.add(mesh(G.box(1.8,0.07,0.07), mat(0xff3d8b, 1), 0, y, 0, false))); return g; },
+      [-0.9, 0.9].forEach(x => g.add(mesh(G.box(0.18,0.95,0.3), mat(0xd8dcf0, 0.35), x, 0.47)));
+      g.add(mesh(G.box(1.8,0.5,0.24), mat(0xff3d8b, 0.55), 0, 0.42));
+      [-0.55, 0, 0.55].forEach(x => { const st = mesh(G.box(0.18,0.52,0.26), mat(0xffd23f, 0.7), x, 0.42, 0, false); st.rotation.z = 0.5; g.add(st); });
+      g.add(mesh(G.box(1.95,0.12,0.3), mat(0xffffff, 1), 0, 0.82, 0, false)); return g; },
     high(){ const g = new THREE.Group();
-      [-1, 1].forEach(x => g.add(mesh(G.box(0.16,2.6,0.16), mat(0x55607a), x, 1.3)));
-      g.add(mesh(G.box(2.0,0.38,0.3), mat(0x4ef0ff, 0.9), 0, 1.45)); return g; },
-    block(){ const g = new THREE.Group(); g.add(mesh(G.box(1.8,2.6,1.5), mat(0x5a4fcf), 0, 1.3));
-      g.add(mesh(G.box(1.84,0.16,1.54), mat(0x4ef0ff, 0.9), 0, 2.1, 0, false));
-      g.add(mesh(G.box(0.9,0.3,0.05), mat(0xff3d8b, 1), 0, 1.5, 0.76, false)); return g; },
+      [-1, 1].forEach(x => g.add(mesh(G.box(0.2,2.6,0.24), mat(0xd8dcf0, 0.35), x, 1.3)));
+      g.add(mesh(G.box(2.0,0.55,0.3), mat(0x4ef0ff, 0.75), 0, 1.55));
+      g.add(mesh(G.box(2.02,0.1,0.32), mat(0xffd23f, 1), 0, 1.25, 0, false));
+      g.add(mesh(G.box(2.02,0.08,0.32), mat(0xffffff, 1), 0, 1.86, 0, false)); return g; },
+    block(){ const g = new THREE.Group(); g.add(mesh(G.box(1.8,2.6,1.5), mat(0x9d94ff, 0.35), 0, 1.3));
+      [0.02, 2.6].forEach(y => g.add(mesh(G.box(1.86,0.16,1.56), mat(0x4ef0ff, 1), 0, y, 0, false)));
+      [-0.92, 0.92].forEach(x => g.add(mesh(G.box(0.08,2.6,0.08), mat(0x4ef0ff, 1), x, 1.3, 0.77, false)));
+      g.add(mesh(G.box(1.1,0.42,0.05), mat(0xff3d8b, 1), 0, 1.6, 0.76, false));
+      [-0.3, 0.3].forEach(x => g.add(mesh(G.box(0.2,0.2,0.05), mat(0xffffff, 1), x, 1.6, 0.79, false))); return g; },
   },
 };
 
@@ -1124,13 +1152,14 @@ function reset(){
   for (const p of parts){ scene.remove(p); (p.userData.t === 'd' ? dustPool : partPool).push(p); } parts.length = 0;
   speed = CFG.startSpeed; dist = 0; chocs = 0; golds = 0; nextRow = 28; nextDeco = 0; shake = 0; magnet = 0; crowDrop = 8; portalZ = null;
   eraIdx = 0; nextEraAt = CFG.eraEvery;
+  revives = 0; invT = 0; quiz = null; pSprite.visible = true;
   mode = 'run'; bossNo = 0; bossDone = false; bonus = 0; boss.visible = bossTag.visible = false; $('bossHud').hidden = true;
   for (const sh of shots){ scene.remove(sh.m); shotPool.push(sh.m); } shots.length = 0;
   Object.assign(P, { lane:1, x:0, y:0, vy:0, slide:0, anim:0, tilt:0 }); jumpBuf = 0; slideQ = false; touches.clear();
   applyTheme(0, false);
   for (let z = 0; z > CFG.spawnZ; z -= 7) spawnDeco(z);
 }
-function showOnly(id){ ['startOv','storyOv','overOv','pauseOv'].forEach(k => $(k).hidden = k !== id); }
+function showOnly(id){ ['startOv','storyOv','overOv','pauseOv','quizOv'].forEach(k => $(k).hidden = k !== id); }
 
 function start(){
   audioOn();
@@ -1140,14 +1169,60 @@ function start(){
   applyTheme(0, true); SFX.caw();
   musicEra(0); musicStart(true);
 }
+/* 부딪히면 초등 3학년 산수 문제: 한 번에 맞히면 그 자리에서 계속 달리기 */
+let quiz = null, revives = 0, invT = 0;
+const ri = (a, b) => a + Math.floor(Math.random()*(b - a + 1));
+function makeQuiz(){
+  const k = Math.random();
+  if (k < 0.25){ const a = ri(105, 689), b = ri(105, 989 - a); return { q:`${a} + ${b}`, a:a + b }; }            // 세 자리 덧셈
+  if (k < 0.5){ const a = ri(301, 999), b = ri(102, a - 101); return { q:`${a} − ${b}`, a:a - b }; }             // 세 자리 뺄셈
+  if (k < 0.75){ const a = ri(12, 49), b = ri(2, 9); return { q:`${a} × ${b}`, a:a * b }; }                       // 두 자리 × 한 자리
+  const b = ri(2, 9), c = ri(2, 9); return { q:`${b*c} ÷ ${b}`, a:c };                                            // 곱셈구구 나눗셈
+}
 function gameOver(type){
+  if (state !== 'play') return;
+  state = 'quiz'; shake = 0.4; SFX.crash(); musicStop();
+  burst(P.x, P.y + 1, 0, [0xffffff, 0xffd23f, 0xff7a3d], 16);
+  quiz = Object.assign(makeQuiz(), { type, input:'', done:false });
+  $('qText').textContent = quiz.q + ' = ?';
+  $('qAns').textContent = ''; $('qAns').className = 'qans'; $('qMsg').textContent = '';
+  setTimeout(() => { if (state === 'quiz'){ showOnly('quizOv'); $('pauseBtn').hidden = true; } }, 650);
+}
+function quizKey(k){
+  if (!quiz || quiz.done || $('quizOv').hidden) return;
+  if (k === 'del') quiz.input = quiz.input.slice(0, -1);
+  else if (k === 'ok'){ if (quiz.input) quizCheck(); return; }
+  else if (quiz.input.length < 4) quiz.input += k;
+  $('qAns').textContent = quiz.input;
+}
+function quizCheck(){
+  quiz.done = true;
+  const right = +quiz.input === quiz.a;
+  $('qAns').className = 'qans ' + (right ? 'ok' : 'no');
+  if (right){
+    $('qMsg').textContent = '정답! 세은이가 다시 일어나요!'; SFX.gold();
+    setTimeout(revive, 900);
+  } else {
+    $('qMsg').textContent = `아쉬워요! 정답은 ${quiz.a}`; SFX.crash();
+    setTimeout(() => finishGame(quiz.type), 1600);
+  }
+}
+function revive(){
+  revives++; quiz = null;
+  // 주변 장애물 치우고 잠깐 무적(깜빡임)
+  for (let i = active.length - 1; i >= 0; i--){ const o = active[i]; if (o.userData.kind === 'obs' && o.position.z > -16){ burst(o.position.x, 1, o.position.z, [0xffffff, 0x4ef0ff], 6); release(i); } }
+  Object.assign(P, { y:0, vy:0, slide:0 }); jumpBuf = 0; slideQ = false; touches.clear();
+  invT = 2; state = 'play'; showOnly(null); $('pauseBtn').hidden = false;
+  last = performance.now(); audioOn(); musicStart(false);
+}
+$('qPad').addEventListener('click', e => { const b = e.target.closest('button'); if (b) quizKey(b.dataset.k || b.textContent); });
+function finishGame(type){
   const air = P.y > 0.05;
   const tip = type === 'high' ? (air ? '높은 바는 점프로 못 넘어요. 아래로 스와이프해서 미끄러져 지나가요!' : '높은 바는 아래로 스와이프해서 미끄러져 지나가요!')
     : type === 'block' ? '큰 장애물은 점프로 못 넘어요. 옆 레인으로 피해요!'
     : air ? '점프가 조금 빨랐어요. 장애물이 더 가까이 왔을 때 점프!'
     : '낮은 장애물은 위로 스와이프해서 점프!';
-  state = 'over'; shake = 0.4; SFX.crash(); musicStop();
-  burst(P.x, P.y + 1, 0, [0xffffff, 0xffd23f, 0xff7a3d], 16);
+  state = 'over';
   const score = Math.floor(dist) + chocs*10 + golds*50 + bonus;
   const isBest = score > best;
   const before = total; total += chocs + golds*5;
@@ -1155,7 +1230,7 @@ function gameOver(type){
   try { localStorage.setItem('tr_best', best); localStorage.setItem('tr_total', total); } catch(e){}
   setTimeout(() => {
     const f = $('final'); f.textContent = '';
-    [['점수', score + (isBest ? '  최고 기록!' : '')], ['거리', Math.floor(dist) + ' m'], ['초콜릿', chocs], ['황금 초콜릿', golds], ['물리친 먹깨비', bossNo], ['도착한 시대', `${eraIdx+1}장 · ${themeOf(eraIdx).name}`]]
+    [['점수', score + (isBest ? '  최고 기록!' : '')], ['거리', Math.floor(dist) + ' m'], ['초콜릿', chocs], ['황금 초콜릿', golds], ['물리친 먹깨비', bossNo], ['산수로 부활', revives + '번'], ['도착한 시대', `${eraIdx+1}장 · ${themeOf(eraIdx).name}`]]
       .forEach(([k, v]) => { const a = document.createElement('div'); a.textContent = k; const b = document.createElement('span'); b.textContent = v; f.append(a, b); });
     const pct = restore();
     $('overTitle').textContent = pct >= 100 ? '세은이가 시계탑을 고쳤어요!' : mode === 'boss' ? '먹깨비에게 당했어요!' : '세은이가 까마귀를 놓쳤어요!';
@@ -1165,7 +1240,7 @@ function gameOver(type){
       : `시계탑을 고치려면 초콜릿이 ${CFG.goal - total}개 더 필요해요.`;
     $('tip').textContent = tip;
     showOnly('overOv'); $('pauseBtn').hidden = true;
-  }, 750);
+  }, 200);
 }
 function setPause(on){
   if (state === 'play' && on){ state = 'pause'; showOnly('pauseOv'); musicStop(); }
@@ -1213,6 +1288,7 @@ function act(a){
 addEventListener('keydown', e => {
   const m = { ArrowLeft:'left', a:'left', A:'left', ArrowRight:'right', d:'right', D:'right', ArrowUp:'up', w:'up', W:'up', ' ':'up', ArrowDown:'down', s:'down', S:'down' }[e.key];
   if (m && state === 'play'){ e.preventDefault(); if (!e.repeat) act(m); }
+  if (state === 'quiz'){ if (/^[0-9]$/.test(e.key)) quizKey(e.key); else if (e.key === 'Backspace') quizKey('del'); else if (e.key === 'Enter') quizKey('ok'); e.preventDefault(); return; }
   if (e.key === 'Enter' && (state === 'ready' || state === 'over') && $('storyOv').hidden) start();
   if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') setPause(state === 'play');
 });
@@ -1304,6 +1380,8 @@ function update(dt){
     pSprite.scale.set(hh * tex.userData.aspect, hh, 1);
     pSprite.position.set(P.x, P.y + (air || sliding || !playing ? 0 : Math.abs(Math.sin(P.anim*Math.PI/3*3))*0.06), 0);
   }
+  if (invT > 0 && playing) invT -= dt;
+  pSprite.visible = invT <= 0 || (time*12|0) % 2 === 0;
   pMat.rotation = P.tilt*0.22;
   shadow.position.x = P.x; shadow.scale.setScalar(Math.max(0.45, 1 - P.y*0.22));
   tag.position.set(pSprite.position.x, pSprite.position.y + pSprite.scale.y + 0.08, 0);
@@ -1360,7 +1438,7 @@ function update(dt){
       if (o.position.y > 0){ o.position.y = Math.max(0, o.position.y - 9*dt); if (u.spin) u.spin.forEach(d => d.rotation.y += dt*8); }
       const b = HIT[u.type];
       if (Math.abs(o.position.z) < (b.d + 0.5)/2 && Math.abs(o.position.x - P.x) < (b.w + P_W)/2 - CFG.hitGrace && P.y < b.y1 - CFG.hitGrace*0.5 && P.y + h > b.y0 + CFG.hitGrace*0.5){
-        if (!(u.type === 'low' && P.vy > 0)) gameOver(u.type);   // 낮은 장애물: 막 점프해서 올라가는 중이면 통과 (늦은 점프 구제)
+        if (invT <= 0 && !(u.type === 'low' && P.vy > 0)) gameOver(u.type);   // 낮은 장애물: 막 점프해서 올라가는 중이면 통과 (늦은 점프 구제)
       }
     }
     if (o.position.z > CFG.killZ) release(i);
