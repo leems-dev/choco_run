@@ -61,6 +61,19 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 .hero b{display:block;color:var(--acc);font-weight:400;font-size:20px}
 .hero span{font-size:14px;opacity:.92}
 @media(max-height:680px){.keys,.note{display:none}}
+/* 랭킹 */
+.rankReg{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+.rankReg input{font:inherit;font-size:18px;width:9.5em;min-height:46px;padding:6px 14px;border-radius:999px;border:3px solid var(--acc);background:#fff8ec;color:#2b1d5c;text-align:center;user-select:text;-webkit-user-select:text}
+.rankReg button{font-size:17px;min-height:46px;padding:8px 18px}
+#rankMsg{font-size:15px;min-height:1.3em;color:#ffe2c2}
+.rankBox{width:min(380px,92vw);background:rgba(255,255,255,.1);border-radius:16px;padding:10px 14px;max-height:52vh;overflow:auto}
+.rankBox ol{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+.rankBox li{display:grid;grid-template-columns:2.2em 1fr auto;gap:8px;align-items:center;font-size:18px;text-align:left;padding:3px 6px;border-radius:9px}
+.rankBox li b{font-weight:400;color:var(--acc);text-align:center}
+.rankBox li span:last-child{color:#ffe2c2;font-size:16px}
+.rankBox li.me{background:rgba(255,210,63,.25)}
+.rankBox .empty{opacity:.75;font-size:16px;padding:8px}
+.rankSrc{font-size:13px;opacity:.75}
 /* 산수 부활 퀴즈 */
 #quizOv h1{font-size:clamp(30px,7vw,44px)}
 .qbox{background:#fff8ec;color:#2b1d5c;border:4px solid #2b1d5c;border-radius:20px;box-shadow:0 6px 0 #2b1d5c;padding:12px 22px;min-width:min(320px,86vw)}
@@ -115,6 +128,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
     <div class="row">
       <button id="startBtn">달리기 시작</button>
       <button id="storyBtn" class="ghost">이야기 보기</button>
+      <button class="ghost rankOpen">랭킹 보기</button>
       <label class="file">캐릭터 이미지 바꾸기<input type="file" id="charFile" accept="image/*"></label>
     </div>
     <div class="row"><button class="ghost musicT">음악 켬</button><button class="ghost sfxT">효과음 켬</button></div>
@@ -135,7 +149,16 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
     <div id="final"></div>
     <div class="meter"><div><span>시계탑 복구율</span><span id="restoreTxt2">0%</span></div><div class="bar"><i id="restoreBar2"></i></div></div>
     <div id="endMsg"></div>
-    <div class="row"><button id="againBtn">다시 쫓아가기</button><button id="homeBtn" class="ghost">처음 화면</button></div>
+    <div class="rankReg" id="rankReg"><input id="rankName" maxlength="8" placeholder="이름 (8자까지)" autocomplete="off"><button id="rankSave">랭킹 등록</button></div>
+    <div id="rankMsg" aria-live="polite"></div>
+    <div class="row"><button id="againBtn">다시 쫓아가기</button><button id="homeBtn" class="ghost">처음 화면</button><button class="ghost rankOpen">랭킹 보기</button></div>
+  </div>
+
+  <div class="ov" id="rankOv" hidden>
+    <h1><small>누가 제일 멀리 달렸을까?</small>랭킹</h1>
+    <div class="rankBox"><ol id="rankList"></ol></div>
+    <div class="rankSrc" id="rankSrc"></div>
+    <div class="row"><button id="rankClose">닫기</button></div>
   </div>
 
   <div class="ov" id="quizOv" hidden>
@@ -166,7 +189,7 @@ const CFG = {
   startSpeed: 13, maxSpeed: 30,
   speedGain: 16, speedHalf: 800,   // 속도 = 13 + 16·d/(d+800): 600m 19.9 · 1200m 22.6 · 3600m 26.1 (천천히 빨라지고 한계에 가까워짐)
   rowTime: 1.35, rowTimeMin: 0.8, rowTimeStep: 0.07,   // 장애물 줄 사이 시간(초): 단계마다 조금씩 짧아짐
-  bossHp: 4, bossInterval: 2.0, bossZ: -26,   // 보스: 체력(보스마다 +1, 최대 8) · 공격 간격(초) · 거리
+  bossHp: 7, bossInterval: 2.2, bossZ: -26,   // 보스: 체력(보스마다 +1, 최대 11) · 공격 간격(초) · 거리
   jumpV: 10.2, gravity: 29, fastFall: 60, slideTime: 0.65,
   jumpBuffer: 0.2,   // 착지 직전 점프 선입력 허용 시간(초)
   hitGrace: 0.25,    // 충돌 판정 여유(클수록 너그러움)
@@ -193,7 +216,7 @@ const THEMES = [
   { key:'castle', name:'중세 왕국', line:'성의 기사들이 초콜릿을 보물 창고에 숨기려 해!',
     skyTop:0x6d54c4, skyBot:0xffc48a, hemiS:0xffe6cc, hemiG:0x8a6a4a, sun:0xffcf98, sunI:0.95, side:0x7d9a4a, curb:0x9a8f7c, curbE:0, cloud:0xffe0c8, dust:'#cbbfa8', portal:0x4ef0ff },
   { key:'future', name:'미래 도시', line:'로봇들이 초콜릿을 연료로 쓰기 전에 되찾자!',
-    skyTop:0x08042a, skyBot:0x5a2a8a, hemiS:0xc8c0ff, hemiG:0x3a3070, sun:0xd8ccff, sunI:0.85, side:0x1a1638, curb:0x4ef0ff, curbE:0.9, cloud:0x5a3c94, dust:'#4ef0ff', portal:0x7cff6b, stars:true },
+    skyTop:0x2f7cff, skyBot:0xc4ecff, hemiS:0xffffff, hemiG:0x9aa8d0, sun:0xffffff, sunI:1.05, side:0x9fb4e0, curb:0x22c8f0, curbE:0.5, cloud:0xffffff, dust:'#bfe9ff', portal:0x7cff6b },
 ];
 const themeOf = era => THEMES[((era % THEMES.length) + THEMES.length) % THEMES.length];
 
@@ -284,12 +307,12 @@ const TRACK = {
     }
     laneLines(g, 'rgba(255,240,210,.6)'); return c; },
   future(){ const [c,g] = canvas(512,512);
-    g.fillStyle = '#1e1a3e'; g.fillRect(0,0,512,512);
-    g.strokeStyle = '#34306a'; g.lineWidth = 3;
+    g.fillStyle = '#8193bd'; g.fillRect(0,0,512,512);
+    g.strokeStyle = '#6b7daa'; g.lineWidth = 3;
     for (let y = 0; y < 512; y += 64){ g.beginPath(); g.moveTo(0,y); g.lineTo(512,y); g.stroke(); }
     for (let x = 0; x < 512; x += 85){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,512); g.stroke(); }
-    for (let i = 0; i < 30; i++){ g.fillStyle = 'rgba(255,61,139,.5)'; g.fillRect(rnd(0,512)|0, rnd(0,512)|0, 6, 6); }
-    laneLines(g, '#4ef0ff', true); return c; },
+    for (let i = 0; i < 30; i++){ g.fillStyle = 'rgba(80,110,190,.35)'; g.fillRect(rnd(0,512)|0, rnd(0,512)|0, 6, 6); }
+    laneLines(g, '#18b8e8', true); return c; },
 };
 const trackTex = {};
 THEMES.forEach(t => { const tx = new THREE.CanvasTexture(TRACK[t.key]()); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(1, 20); tx.anisotropy = 4; trackTex[t.key] = tx; });
@@ -346,16 +369,16 @@ const OBST = {
   },
   future:{   // 어두운 미래 도시에서도 잘 보이도록 밝은 몸체 + 빛나는 테두리
     low(){ const g = new THREE.Group();
-      [-0.9, 0.9].forEach(x => g.add(mesh(G.box(0.18,0.95,0.3), mat(0xd8dcf0, 0.35), x, 0.47)));
+      [-0.9, 0.9].forEach(x => g.add(mesh(G.box(0.18,0.95,0.3), mat(0x3a3f63), x, 0.47)));
       g.add(mesh(G.box(1.8,0.5,0.24), mat(0xff3d8b, 0.55), 0, 0.42));
       [-0.55, 0, 0.55].forEach(x => { const st = mesh(G.box(0.18,0.52,0.26), mat(0xffd23f, 0.7), x, 0.42, 0, false); st.rotation.z = 0.5; g.add(st); });
       g.add(mesh(G.box(1.95,0.12,0.3), mat(0xffffff, 1), 0, 0.82, 0, false)); return g; },
     high(){ const g = new THREE.Group();
-      [-1, 1].forEach(x => g.add(mesh(G.box(0.2,2.6,0.24), mat(0xd8dcf0, 0.35), x, 1.3)));
-      g.add(mesh(G.box(2.0,0.55,0.3), mat(0x4ef0ff, 0.75), 0, 1.55));
+      [-1, 1].forEach(x => g.add(mesh(G.box(0.2,2.6,0.24), mat(0x3a3f63), x, 1.3)));
+      g.add(mesh(G.box(2.0,0.55,0.3), mat(0xff2d7a, 0.45), 0, 1.55));
       g.add(mesh(G.box(2.02,0.1,0.32), mat(0xffd23f, 1), 0, 1.25, 0, false));
       g.add(mesh(G.box(2.02,0.08,0.32), mat(0xffffff, 1), 0, 1.86, 0, false)); return g; },
-    block(){ const g = new THREE.Group(); g.add(mesh(G.box(1.8,2.6,1.5), mat(0x9d94ff, 0.35), 0, 1.3));
+    block(){ const g = new THREE.Group(); g.add(mesh(G.box(1.8,2.6,1.5), mat(0x5b48e0, 0.25), 0, 1.3));
       [0.02, 2.6].forEach(y => g.add(mesh(G.box(1.86,0.16,1.56), mat(0x4ef0ff, 1), 0, y, 0, false)));
       [-0.92, 0.92].forEach(x => g.add(mesh(G.box(0.08,2.6,0.08), mat(0x4ef0ff, 1), x, 1.3, 0.77, false)));
       g.add(mesh(G.box(1.1,0.42,0.05), mat(0xff3d8b, 1), 0, 1.6, 0.76, false));
@@ -367,8 +390,8 @@ const OBST = {
 let winTex = null;
 function windowTex(){
   if (winTex) return winTex;
-  const [c,g] = canvas(64,128); g.fillStyle = '#15123a'; g.fillRect(0,0,64,128);
-  for (let y = 4; y < 128; y += 10) for (let x = 4; x < 64; x += 10){ const r = Math.random(); g.fillStyle = r < 0.45 ? '#26235a' : r < 0.7 ? '#4ef0ff' : r < 0.85 ? '#ff6fb0' : '#ffe17a'; g.fillRect(x, y, 6, 6); }
+  const [c,g] = canvas(64,128); g.fillStyle = '#6f8cc8'; g.fillRect(0,0,64,128);
+  for (let y = 4; y < 128; y += 10) for (let x = 4; x < 64; x += 10){ const r = Math.random(); g.fillStyle = r < 0.45 ? '#a9c4f2' : r < 0.7 ? '#e6f6ff' : r < 0.85 ? '#8fe8ff' : '#ffe9a8'; g.fillRect(x, y, 6, 6); }
   winTex = new THREE.CanvasTexture(c); return winTex;
 }
 const DECO = {
@@ -386,7 +409,7 @@ const DECO = {
     () => { const g = new THREE.Group(); g.add(mesh(G.cyl(0.2,0.3,1.8,6), mat(0x6b4a2b), 0, 0.9)); g.add(mesh(new THREE.IcosahedronGeometry(1.2,1), mat(0x5d8f3a), 0, 2.4)); return g; },
   ],
   future:[
-    () => { const h = rnd(6, 18), w = rnd(2, 3.6); const m = new THREE.MeshLambertMaterial({ map:windowTex(), emissive:0xffffff, emissiveMap:windowTex(), emissiveIntensity:0.85 });
+    () => { const h = rnd(6, 18), w = rnd(2, 3.6); const m = new THREE.MeshLambertMaterial({ map:windowTex(), emissive:0xffffff, emissiveMap:windowTex(), emissiveIntensity:0.25 });
       const g = new THREE.Group(); g.add(mesh(G.box(w,h,w), m, 0, h/2)); g.add(mesh(G.box(w+0.1,0.2,w+0.1), mat(0x4ef0ff, 0.9), 0, h, 0, false)); return g; },
     () => { const g = new THREE.Group(); g.add(mesh(G.cyl(0.1,0.1,4,6), mat(0x8a90b0), 0, 2)); const r = mesh(new THREE.TorusGeometry(0.45,0.07,6,16), mat(0xff3d8b, 1), 0, 4, 0, false); g.add(r); return g; },
   ],
@@ -413,7 +436,7 @@ function buildBackdrop(t){
     castle.position.set(40, 14, -230); backdrop.add(castle);
   }
   if (t.key === 'future'){
-    const m = new THREE.MeshBasicMaterial({ map:windowTex(), fog:false, color:0xb8a8ff });
+    const m = new THREE.MeshBasicMaterial({ map:windowTex(), fog:true, color:0xdfe8ff });
     for (let i = 0; i < 26; i++){ const h = rnd(30, 110), w = rnd(10, 22);
       const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), m); b.position.set((i-13)*18 + rnd(-6,6), h/2 - 4, -210 - rnd(0,40)); backdrop.add(b); }
     const ring = new THREE.Mesh(new THREE.TorusGeometry(40, 1.2, 8, 48), fogless(0x4ef0ff)); ring.position.set(0, 60, -260); backdrop.add(ring);
@@ -800,7 +823,7 @@ function applyTheme(era, announce){
   curbMat.color.setHex(t.curb); curbMat.emissive.setHex(t.curbE ? t.curb : 0); curbMat.emissiveIntensity = t.curbE;
   groundMat.map = trackTex[t.key];
   groundMat.emissive.setHex(t.key === 'future' ? 0xffffff : 0x000000);
-  groundMat.emissiveMap = t.key === 'future' ? trackTex.future : null; groundMat.emissiveIntensity = 0.45;
+  groundMat.emissiveMap = t.key === 'future' ? trackTex.future : null; groundMat.emissiveIntensity = 0;
   groundMat.needsUpdate = true;
   cloudMat.color.setHex(t.cloud);
   stars.visible = !!t.stars;
@@ -897,6 +920,11 @@ function drawBoss(g, pose){
   for (let i = 0; i < 4; i++){ g.beginPath(); g.rect(-18 + i*10.3, -164, 5.5, 34); g.fill(); g.stroke(); }
   g.restore();
 
+  // 악동 꼬리
+  g.strokeStyle = OUT; g.lineWidth = 11; g.beginPath(); g.moveTo(160, 246); g.bezierCurveTo(206, 250, 222, 220, 210, 190); g.stroke();
+  g.strokeStyle = '#ff4747'; g.lineWidth = 6; g.beginPath(); g.moveTo(160, 246); g.bezierCurveTo(206, 250, 222, 220, 210, 190); g.stroke();
+  g.beginPath(); g.moveTo(210, 172); g.lineTo(224, 196); g.lineTo(198, 194); g.closePath(); g.fillStyle = '#ff4747'; g.fill(); g.strokeStyle = OUT; g.lineWidth = 3.5; g.stroke();
+
   // 몸통: 하늘색 타이다이 티셔츠
   const tee = () => { g.beginPath(); g.moveTo(70, 190); g.quadraticCurveTo(120, 176, 170, 190); g.lineTo(190, 256); g.lineTo(50, 256); g.closePath(); };
   tee(); g.fillStyle = TEE; g.fill();
@@ -934,34 +962,51 @@ function drawBoss(g, pose){
   [[70,40,66,88],[92,30,90,86],[118,26,120,84],[144,30,148,86],[168,42,172,88]].forEach(([a, b, c, d]) => { g.beginPath(); g.moveTo(a, b); g.quadraticCurveTo((a+c)/2 + 3, (b+d)/2, c, d); g.stroke(); });
   g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 6; g.beginPath(); g.arc(120, 100, 66, Math.PI*1.2, Math.PI*1.45); g.stroke();
 
-  // 도깨비 뿔
-  g.fillStyle = '#ffcf3f'; g.strokeStyle = OUT; g.lineWidth = 3.5;
-  [[[70,46],[80,6],[98,36]], [[142,36],[160,6],[170,46]]].forEach(pts => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); g.stroke(); });
-  g.strokeStyle = '#fff3b0'; g.lineWidth = 3; g.beginPath(); g.moveTo(80, 16); g.lineTo(78, 32); g.moveTo(160, 16); g.lineTo(158, 32); g.stroke();
+  // 도깨비 뿔 (빨간 악동 뿔)
+  g.strokeStyle = OUT; g.lineWidth = 3.5;
+  [[[64,52],[68,0],[100,38]], [[140,38],[172,0],[176,52]]].forEach(([p0, p1, p2]) => {
+    g.beginPath(); g.moveTo(...p0); g.quadraticCurveTo(p1[0] + (p0[0] < 120 ? 4 : -4), 24, ...p1); g.lineTo(...p2); g.closePath();
+    g.fillStyle = '#ff4747'; g.fill(); g.stroke(); });
+  g.strokeStyle = '#ffd0c8'; g.lineWidth = 3; g.beginPath(); g.moveTo(70, 12); g.lineTo(72, 30); g.moveTo(170, 12); g.lineTo(168, 30); g.stroke();
 
   // 볼: 초콜릿 자국(왼쪽) · 홍조(오른쪽) · 점
   g.fillStyle = 'rgba(255,120,120,.42)'; g.beginPath(); g.ellipse(160, 158, 13, 8, 0, 0, 7); g.fill();
-  if (pose === 'chomp'){ g.beginPath(); g.ellipse(76, 160, 13, 8, 0, 0, 7); g.fill(); }
   g.fillStyle = CHOC; g.beginPath(); g.ellipse(72, 152, 17, 9, -0.2, 0, 7); g.fill();
   g.strokeStyle = CHOC; g.lineWidth = 6;
   [[60,152,170],[70,154,182],[80,151,166],[88,150,160]].forEach(([x, y1, y2]) => { g.beginPath(); g.moveTo(x, y1); g.lineTo(x, y2); g.stroke(); dot(x, y2, 3.6, CHOC, 0); });
   g.fillStyle = '#8a5434'; g.beginPath(); g.ellipse(68, 149, 6, 2.5, -0.2, 0, 7); g.fill();
   dot(166, 172, 2.2, '#5a3a2a', 0);
 
-  // 안경
+  // 안경 렌즈
   [[92,122],[148,122]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 26, 0, 7); g.fillStyle = 'rgba(205,240,255,.3)'; g.fill(); });
 
-  // 눈
+  // 눈: 기본은 옆으로 흘겨보는 장난꾸러기 눈
+  const slyEye = (x, y) => {
+    g.save(); g.beginPath(); g.ellipse(x, y + 4, 12, 9, 0, 0, Math.PI); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.clip();
+    dot(x + 5, y + 7, 6, '#2b1d5c', 0); dot(x + 7, y + 5, 1.8, '#fff', 0); g.restore();
+    g.beginPath(); g.ellipse(x, y + 4, 12, 9, 0, 0, Math.PI); g.strokeStyle = OUT; g.lineWidth = 2.5; g.stroke();
+    g.beginPath(); g.moveTo(x - 14, y + 4); g.lineTo(x + 14, y + 2); g.lineWidth = 4.5; g.stroke();   // 반쯤 감은 윗눈꺼풀
+  };
   g.strokeStyle = OUT; g.lineWidth = 4.5;
   if (pose === 'hurt'){
     [[84,114,98,122,84,130],[156,114,142,122,156,130]].forEach(([a,b,c,d,e,f]) => { g.beginPath(); g.moveTo(a,b); g.lineTo(c,d); g.lineTo(e,f); g.stroke(); });
   } else if (pose === 'dizzy'){
     g.lineWidth = 2.5;
     [[92,122],[148,122]].forEach(([x, y]) => { g.beginPath(); for (let t = 0; t < 4*Math.PI; t += 0.3) g.lineTo(x + Math.cos(t)*t*1.3, y + Math.sin(t)*t*1.3); g.stroke(); });
-  } else {
-    [[92,130],[148,130]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 11, Math.PI*1.15, Math.PI*1.85); g.stroke(); });
-    g.lineWidth = 2.5; [[76,120,72,116],[164,120,168,116]].forEach(([a,b,c,d]) => { g.beginPath(); g.moveTo(a,b); g.lineTo(c,d); g.stroke(); });
+  } else if (pose === 'chomp'){   // 메롱 + 윙크
+    g.beginPath(); g.moveTo(82, 124); g.quadraticCurveTo(92, 114, 102, 124); g.stroke();
+    slyEye(148, 118);
+  } else { slyEye(92, 118); slyEye(148, 118); }
+
+  // 눈썹: 한쪽은 꾀를 부리듯 내려오고, 한쪽은 치켜올라간 악동 눈썹
+  if (pose !== 'dizzy'){
+    g.strokeStyle = '#1a1420'; g.lineCap = 'round'; g.lineWidth = 7;
+    const angry = pose === 'throw';
+    g.beginPath(); g.moveTo(74, angry ? 98 : 100); g.lineTo(106, angry ? 110 : 106); g.stroke();
+    g.beginPath(); g.moveTo(134, angry ? 110 : 104); g.quadraticCurveTo(152, angry ? 100 : 92, 168, angry ? 98 : 98); g.stroke();
   }
+
+  // 안경테
   [[92,122],[148,122]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 26, 0, 7); g.strokeStyle = '#3b3a45'; g.lineWidth = 4; g.stroke(); });
   g.strokeStyle = '#3b3a45'; g.lineWidth = 3.5;
   g.beginPath(); g.moveTo(117, 118); g.quadraticCurveTo(120, 112, 123, 118); g.stroke();
@@ -971,14 +1016,17 @@ function drawBoss(g, pose){
 
   // 입
   g.strokeStyle = OUT; g.lineWidth = 3;
-  if (pose === 'chomp'){
-    g.beginPath(); g.moveTo(102, 166); g.quadraticCurveTo(111, 160, 120, 166); g.quadraticCurveTo(129, 172, 138, 166); g.stroke();
-    [[104,174],[132,176],[140,170]].forEach(([x, y]) => dot(x, y, 2.6, CHOC, 0));
+  const fang = (x, y) => { g.beginPath(); g.moveTo(x - 4, y); g.lineTo(x + 4, y); g.lineTo(x, y + 8); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 2; g.strokeStyle = OUT; g.stroke(); };
+  if (pose === 'chomp'){   // 메롱
+    g.beginPath(); g.ellipse(120, 164, 15, 7, 0, 0, 7); g.fillStyle = '#7a1f2a'; g.fill(); g.lineWidth = 3; g.stroke();
+    g.beginPath(); g.moveTo(108, 165); g.lineTo(108, 178); g.quadraticCurveTo(120, 192, 132, 178); g.lineTo(132, 165); g.closePath();
+    g.fillStyle = '#ff7a95'; g.fill(); g.lineWidth = 3; g.stroke();
+    g.strokeStyle = '#d94a6a'; g.lineWidth = 2; g.beginPath(); g.moveTo(120, 168); g.lineTo(120, 180); g.stroke();
   } else if (pose === 'hurt'){
     g.beginPath(); g.ellipse(120, 168, 10, 12, 0, 0, 7); g.fillStyle = '#7a1f2a'; g.fill(); g.stroke();
   } else if (pose === 'dizzy'){
     g.beginPath(); for (let x = 100; x <= 140; x += 2) g.lineTo(x, 168 + Math.sin(x*0.5)*3); g.stroke();
-  } else {
+  } else if (pose === 'throw'){   // 이를 드러낸 장난스러운 큰 웃음
     const mouth = () => { g.beginPath(); g.moveTo(96, 158); g.quadraticCurveTo(120, 150, 144, 158); g.quadraticCurveTo(148, 172, 136, 178); g.quadraticCurveTo(120, 184, 104, 178); g.quadraticCurveTo(92, 172, 96, 158); g.closePath(); };
     mouth(); g.fillStyle = '#7a1f2a'; g.fill();
     g.save(); mouth(); g.clip();
@@ -987,6 +1035,10 @@ function drawBoss(g, pose){
     g.fillStyle = '#ff8fa3'; g.beginPath(); g.ellipse(120, 180, 13, 6, 0, 0, 7); g.fill();
     g.restore();
     mouth(); g.strokeStyle = OUT; g.lineWidth = 3; g.stroke();
+  } else {   // 한쪽 입꼬리만 올라간 씨익 웃음 + 덧니
+    g.beginPath(); g.moveTo(100, 166); g.quadraticCurveTo(124, 174, 144, 154); g.lineWidth = 3.5; g.stroke();
+    g.beginPath(); g.moveTo(141, 152); g.lineTo(147, 157); g.lineWidth = 3; g.stroke();
+    fang(112, 168);
   }
 }
 const BOSS_H = 7.2, BOSS_W = BOSS_H * 240/260;
@@ -1104,7 +1156,7 @@ function spawnPortal(z){
   p.position.set(0, 0, z); portalZ = z;
 }
 function startBoss(){
-  mode = 'boss'; bossMax = Math.min(8, CFG.bossHp + bossNo); bossHP = bossMax;
+  mode = 'boss'; bossMax = Math.min(11, CFG.bossHp + bossNo); bossHP = bossMax;
   bossAtk = 2.4; bombDone = false; bossPose = 'idle'; bossPoseT = 0;
   boss.visible = true; boss.material.rotation = 0; boss.scale.set(BOSS_W, BOSS_H, 1);
   boss.position.set(0, 0, -95);
@@ -1201,7 +1253,7 @@ function reset(){
   applyTheme(0, false);
   for (let z = 0; z > CFG.spawnZ; z -= 7) spawnDeco(z);
 }
-function showOnly(id){ ['startOv','storyOv','overOv','pauseOv','quizOv'].forEach(k => $(k).hidden = k !== id); }
+function showOnly(id){ ['startOv','storyOv','overOv','pauseOv','quizOv','rankOv'].forEach(k => $(k).hidden = k !== id); }
 
 function start(){
   audioOn();
@@ -1297,6 +1349,8 @@ function finishGame(type){
       : pct >= 100 ? '시계탑은 다시 돌아가지만, 까마귀는 아직 어딘가로 도망치는 중이에요.'
       : `시계탑을 고치려면 초콜릿이 ${CFG.goal - total}개 더 필요해요.`;
     $('tip').textContent = tip;
+    lastRun = { score, dist:Math.floor(dist), boss:bossNo, saved:false };
+    $('rankReg').hidden = score <= 0; $('rankMsg').textContent = ''; $('rankSave').disabled = false; $('rankName').value = rankNameSaved;
     showOnly('overOv'); $('pauseBtn').hidden = true;
   }, 200);
 }
@@ -1384,6 +1438,73 @@ addEventListener('pointerup', endTouch);
 addEventListener('pointercancel', endTouch);
 wrap.addEventListener('click', e => { if (performance.now() < suppressClick && e.target.closest('button')){ e.stopPropagation(); e.preventDefault(); } }, true);
 $('startBtn').addEventListener('click', start);
+
+/* ================= 랭킹 =================
+   RANK_ONLINE에 Firebase(Firestore) 프로젝트 값을 넣으면 모두가 함께 보는 온라인 랭킹,
+   비어 있으면 이 기기(브라우저)에만 저장되는 랭킹으로 동작한다. */
+const RANK_ONLINE = { projectId:'', apiKey:'' };
+const RANK_MAX = 20;
+const rankOnline = () => !!(RANK_ONLINE.projectId && RANK_ONLINE.apiKey);
+let lastRun = null, rankNameSaved = '', rankMine = null;
+try { rankNameSaved = localStorage.getItem('tr_name') || ''; } catch(e){}
+const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 8);
+function rankLocalLoad(){ try { return JSON.parse(localStorage.getItem('tr_rank') || '[]').filter(r => r && typeof r.score === 'number'); } catch(e){ return []; } }
+function rankLocalSave(list){ try { localStorage.setItem('tr_rank', JSON.stringify(list.slice(0, RANK_MAX))); } catch(e){} }
+const FS = () => `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(RANK_ONLINE.projectId)}/databases/(default)/documents`;
+async function rankFetch(){
+  if (!rankOnline()){ return rankLocalLoad().sort((a, b) => b.score - a.score).slice(0, RANK_MAX); }
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(`${FS()}:runQuery?key=${encodeURIComponent(RANK_ONLINE.apiKey)}`, { method:'POST', signal:ctl.signal, headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({ structuredQuery:{ from:[{ collectionId:'scores' }], orderBy:[{ field:{ fieldPath:'score' }, direction:'DESCENDING' }], limit:RANK_MAX } }) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const rows = await r.json();
+    return rows.filter(x => x.document).map(x => { const f = x.document.fields || {};
+      return { id:x.document.name, name:cleanName(f.name && f.name.stringValue) || '익명', score:+(f.score && f.score.integerValue) || 0, boss:+(f.boss && f.boss.integerValue) || 0 }; });
+  } finally { clearTimeout(tm); }
+}
+async function rankSubmit(entry){
+  if (!rankOnline()){
+    const list = rankLocalLoad(); const id = 'l' + Date.now(); list.push(Object.assign({ id }, entry));
+    list.sort((a, b) => b.score - a.score); rankLocalSave(list); return id;
+  }
+  const r = await fetch(`${FS()}/scores?key=${encodeURIComponent(RANK_ONLINE.apiKey)}`, { method:'POST', headers:{ 'Content-Type':'application/json' },
+    body: JSON.stringify({ fields:{ name:{ stringValue:entry.name }, score:{ integerValue:String(entry.score) }, dist:{ integerValue:String(entry.dist) }, boss:{ integerValue:String(entry.boss) }, at:{ timestampValue:new Date().toISOString() } } }) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return (await r.json()).name;
+}
+async function openRank(){
+  const back = $('overOv').hidden ? 'startOv' : 'overOv';
+  showOnly('rankOv'); $('rankOv').dataset.back = back;
+  $('rankSrc').textContent = rankOnline() ? '모두의 온라인 랭킹 (상위 20명)' : '이 기기에서 플레이한 기록 (상위 20명)';
+  const ol = $('rankList'); ol.textContent = '';
+  const info = document.createElement('li'); info.className = 'empty'; info.textContent = '불러오는 중…'; ol.append(info);
+  try {
+    const list = await rankFetch(); ol.textContent = '';
+    if (!list.length){ const e = document.createElement('li'); e.className = 'empty'; e.textContent = '아직 기록이 없어요. 첫 번째 주인공이 되어 보세요!'; ol.append(e); return; }
+    list.forEach((r, i) => {
+      const li = document.createElement('li'); if (r.id === rankMine) li.className = 'me';
+      const a = document.createElement('b'); a.textContent = i < 3 ? ['🥇','🥈','🥉'][i] : (i + 1);
+      const n = document.createElement('span'); n.textContent = r.name + (r.boss ? `  ·  먹깨비 ${r.boss}` : '');
+      const sc = document.createElement('span'); sc.textContent = r.score.toLocaleString() + '점';
+      li.append(a, n, sc); ol.append(li);
+    });
+  } catch(e){ ol.textContent = ''; const er = document.createElement('li'); er.className = 'empty'; er.textContent = '랭킹을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; ol.append(er); }
+}
+$('rankSave').addEventListener('click', async () => {
+  if (!lastRun || lastRun.saved) return;
+  const name = cleanName($('rankName').value);
+  if (!name){ $('rankMsg').textContent = '이름을 적어 주세요!'; $('rankName').focus(); return; }
+  $('rankSave').disabled = true; $('rankMsg').textContent = '등록하는 중…';
+  try {
+    rankMine = await rankSubmit({ name, score:lastRun.score, dist:lastRun.dist, boss:lastRun.boss });
+    lastRun.saved = true; rankNameSaved = name; try { localStorage.setItem('tr_name', name); } catch(e){}
+    $('rankMsg').textContent = '등록 완료!'; $('rankReg').hidden = true; openRank();
+  } catch(e){ $('rankSave').disabled = false; $('rankMsg').textContent = '등록하지 못했어요. 잠시 후 다시 눌러 주세요.'; }
+});
+$('rankName').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('rankSave').click(); });
+document.querySelectorAll('.rankOpen').forEach(b => b.addEventListener('click', openRank));
+$('rankClose').addEventListener('click', () => showOnly($('rankOv').dataset.back || 'startOv'));
 $('againBtn').addEventListener('click', start);
 $('homeBtn').addEventListener('click', () => { musicStop(); state = 'ready'; reset(); showOnly('startOv'); $('hud').hidden = true; restore(); });
 $('pauseBtn').addEventListener('click', () => setPause(true));
