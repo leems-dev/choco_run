@@ -74,7 +74,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
   </div>
   <div id="banner"><b id="bannerT"></b><span id="bannerS"></span></div>
   <div id="flash"></div>
-  <div class="corner" style="right:12px"><button id="muteBtn">소리 켬</button><button id="pauseBtn" hidden>일시정지</button></div>
+  <div class="corner" style="right:12px"><button id="musicBtn">음악 켬</button><button id="muteBtn">효과음 켬</button><button id="pauseBtn" hidden>일시정지</button></div>
 
   <div class="ov" id="startOv">
     <h1><small>시간 도둑을 쫓아라</small>초코 타임 러너</h1>
@@ -648,6 +648,79 @@ const SFX = {
   caw(){ tone(700, 380, 0.12, 'sawtooth', 0.05); tone(650, 350, 0.14, 'sawtooth', 0.05, 0.16); },
 };
 
+/* ================= 배경음악 (음원 파일 없이 Web Audio로 합성한 오리지널 곡) ================= */
+// 8마디 · 8분음표 64칸. null = 쉼표. 코드 진행 C - Am - F - G
+const SONG = {
+  lead: [72,null,76,79,null,76,74,72,  69,null,72,76,null,74,72,69,  65,69,72,null,77,76,74,72,  74,null,71,74,79,null,77,74,
+         72,null,76,79,null,81,79,76,  69,null,72,76,null,79,76,72,  65,69,72,77,null,76,74,72,  74,71,67,71,72,null,null,null],
+  roots: [48,45,41,43, 48,45,41,43],
+};
+// 시대마다 빠르기 · 조 · 악기 소리를 바꿔 편곡
+const STYLES = {
+  stone:  { bpm:126, tr:0,  lead:'triangle', leadVol:0.12, bass:'triangle', bassVol:0.17, drum:'tom' },
+  castle: { bpm:112, tr:-2, lead:'square',   leadVol:0.045, bass:'triangle', bassVol:0.16, drum:'soft' },
+  future: { bpm:142, tr:2,  lead:'sawtooth', leadVol:0.065, bass:'sawtooth', bassVol:0.07, drum:'synth', filter:2200 },
+};
+let musicOn = true;
+try { musicOn = localStorage.getItem('tr_music') !== '0'; } catch(e){}
+let musicGain = null, noiseBuf = null, musicTimer = null, mStep = 0, mNext = 0, mStyle = STYLES.stone;
+const MUSIC_VOL = 0.55;
+function musicInit(){
+  if (!ac || musicGain) return;
+  musicGain = ac.createGain(); musicGain.gain.value = MUSIC_VOL; musicGain.connect(ac.destination);
+  noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1;
+}
+const mtof = m => 440 * Math.pow(2, (m - 69)/12);
+function mNote(m, t, dur, type, vol, filter){
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.value = mtof(m);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(vol*0.5, t + dur*0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  let n = o;
+  if (filter){ const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filter; o.connect(f); n = f; }
+  n.connect(g); g.connect(musicGain); o.start(t); o.stop(t + dur + 0.02);
+}
+function mNoise(t, dur, vol, hp){
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = hp;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f); f.connect(g); g.connect(musicGain); src.start(t); src.stop(t + dur + 0.02);
+}
+function mKick(t, kind){
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(kind === 'tom' ? 160 : kind === 'synth' ? 120 : 110, t);
+  o.frequency.exponentialRampToValueAtTime(45, t + 0.15);
+  g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+  o.connect(g); g.connect(musicGain); o.start(t); o.stop(t + 0.2);
+}
+function scheduleStep(i, t){
+  const st = mStyle, e = 60/st.bpm/2, k = i % 8;
+  const m = SONG.lead[i % 64];
+  if (m != null) mNote(m + st.tr, t, e*1.7, st.lead, st.leadVol, st.filter);
+  const root = SONG.roots[Math.floor((i % 64)/8)] + st.tr;
+  if (k % 2 === 0) mNote(root + (k % 4 === 2 ? 12 : 0), t, e*1.6, st.bass, st.bassVol, st.filter ? 900 : 0);
+  if (k === 0 || k === 4) mKick(t, st.drum);
+  if (k === 2 || k === 6) mNoise(t, st.drum === 'soft' ? 0.08 : 0.12, st.drum === 'soft' ? 0.08 : 0.14, 1500);
+  mNoise(t, 0.03, st.drum === 'synth' ? 0.05 : 0.03, 7000);
+}
+function musicTick(){
+  while (mNext < ac.currentTime + 0.12){ scheduleStep(mStep, mNext); mStep++; mNext += 60/mStyle.bpm/2; }
+}
+function musicStart(fromTop){
+  if (!ac || !musicOn || musicTimer) return;
+  musicInit();
+  if (fromTop) mStep = 0;
+  const t = ac.currentTime;
+  musicGain.gain.cancelScheduledValues(t); musicGain.gain.setValueAtTime(MUSIC_VOL, t);
+  mNext = t + 0.06; musicTimer = setInterval(musicTick, 25); musicTick();
+}
+function musicStop(){
+  if (musicTimer){ clearInterval(musicTimer); musicTimer = null; }
+  if (musicGain){ const t = ac.currentTime; musicGain.gain.cancelScheduledValues(t); musicGain.gain.setValueAtTime(musicGain.gain.value, t); musicGain.gain.linearRampToValueAtTime(0.0001, t + 0.25); }
+}
+function musicEra(era){ mStyle = STYLES[themeOf(era).key]; }
+
 /* ================= 상태 ================= */
 const $ = id => document.getElementById(id);
 let state = 'ready', speed = CFG.startSpeed, dist = 0, chocs = 0, golds = 0, eraIdx = 0, nextEraAt = CFG.eraEvery, portalZ = null;
@@ -679,6 +752,7 @@ function applyTheme(era, announce){
   buildBackdrop(t);
   $('chap').textContent = `${era+1}장 · ${t.name}`;
   if (announce){
+    musicEra(era);
     $('flash').style.transition = 'none'; $('flash').style.opacity = 0.9;
     requestAnimationFrame(() => { $('flash').style.transition = ''; $('flash').style.opacity = 0; });
     $('bannerT').textContent = `${era+1}장 · ${t.name}`;
@@ -761,9 +835,10 @@ function start(){
   reset(); state = 'play'; showOnly(null);
   $('hud').hidden = false; $('pauseBtn').hidden = false;
   applyTheme(0, true); SFX.caw();
+  musicEra(0); musicStart(true);
 }
 function gameOver(){
-  state = 'over'; shake = 0.4; SFX.crash();
+  state = 'over'; shake = 0.4; SFX.crash(); musicStop();
   burst(P.x, P.y + 1, 0, [0xffffff, 0xffd23f, 0xff7a3d], 16);
   const score = Math.floor(dist) + chocs*10 + golds*50;
   const isBest = score > best;
@@ -784,8 +859,8 @@ function gameOver(){
   }, 750);
 }
 function setPause(on){
-  if (state === 'play' && on){ state = 'pause'; showOnly('pauseOv'); }
-  else if (state === 'pause' && !on){ state = 'play'; showOnly(null); last = performance.now(); }
+  if (state === 'play' && on){ state = 'pause'; showOnly('pauseOv'); musicStop(); }
+  else if (state === 'pause' && !on){ state = 'play'; showOnly(null); last = performance.now(); audioOn(); musicStart(false); }
 }
 
 /* 스토리 */
@@ -853,10 +928,15 @@ renderer.domElement.addEventListener('pointercancel', endTouch);
 renderer.domElement.addEventListener('lostpointercapture', endTouch);
 $('startBtn').addEventListener('click', start);
 $('againBtn').addEventListener('click', start);
-$('homeBtn').addEventListener('click', () => { state = 'ready'; reset(); showOnly('startOv'); $('hud').hidden = true; restore(); });
+$('homeBtn').addEventListener('click', () => { musicStop(); state = 'ready'; reset(); showOnly('startOv'); $('hud').hidden = true; restore(); });
 $('pauseBtn').addEventListener('click', () => setPause(true));
 $('resumeBtn').addEventListener('click', () => setPause(false));
-function muteLabel(){ $('muteBtn').textContent = muted ? '소리 끔' : '소리 켬'; }
+function muteLabel(){ $('muteBtn').textContent = muted ? '효과음 끔' : '효과음 켬'; $('musicBtn').textContent = musicOn ? '음악 켬' : '음악 끔'; }
+$('musicBtn').addEventListener('click', () => {
+  musicOn = !musicOn; audioOn(); muteLabel();
+  try { localStorage.setItem('tr_music', musicOn ? '1' : '0'); } catch(e){}
+  if (musicOn && state === 'play') musicStart(false); else musicStop();
+});
 $('muteBtn').addEventListener('click', () => { muted = !muted; audioOn(); muteLabel(); try { localStorage.setItem('tr_mute', muted ? '1' : '0'); } catch(e){} });
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); });
 
