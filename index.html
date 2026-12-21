@@ -155,6 +155,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
       <b>↓  /  아래 스와이프</b><span>슬라이드</span>
       <b>산수 문</b><span>정답 숫자가 적힌 문으로 지나가면 보상!</span>
       <b>🛡️ 🚀 ×2</b><span>파워업: 방패 · 로켓 · 점수 2배</span>
+      <b>탈것</b><span>상점에서 사서 타면 더 빨리 달려요 (거리 점수도 쑥쑥)</span>
       <b>3 · 6 · 9장 끝</b><span>보스 먹깨비 등장! 초코 폭탄을 주워 맞히기</span>
     </div>
     <div class="row">
@@ -163,10 +164,8 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
       <button class="ghost rankOpen">랭킹 보기</button>
       <button class="ghost shopOpen">초콜릿 상점</button>
       <button class="ghost misOpen">오늘의 미션</button>
-      <label class="file">캐릭터 이미지 바꾸기<input type="file" id="charFile" accept="image/*"></label>
     </div>
     <div class="row"><button class="ghost musicT">음악 켬</button><button class="ghost sfxT">효과음 켬</button></div>
-    <p class="note">배경이 투명한 PNG 이미지가 가장 잘 어울립니다. 이미지는 이 브라우저에만 저장됩니다.</p>
   </div>
 
   <div class="ov" id="storyOv" hidden>
@@ -557,7 +556,7 @@ function release(i){
 const OUT = '#2b1d5c';
 /* 세은 꾸미기: 유니폼 색 · 머리 장식 (상점에서 바꿈) */
 const JERSEYS = { blue:['#1c4fc9','#163f9e','#d7263d'], red:['#d62839','#a51d2c','#1f2552'], pink:['#ff6fae','#d94f8c','#7b2cbf'], green:['#25a55f','#1b7d48','#ffd23f'], purple:['#7b4fd6','#5c38a8','#ffd23f'], gold:['#f2b705','#c48f00','#d7263d'] };
-let COS = { jersey:'blue', acc:'ribbon', owned:['jersey:blue', 'acc:ribbon'] }, UP = { magnet:0, shield:0, rocket:0 };
+let COS = { jersey:'blue', acc:'ribbon', ride:'none', owned:['jersey:blue', 'acc:ribbon', 'ride:none'] }, UP = { magnet:0, shield:0, rocket:0 };
 try {
   const c = JSON.parse(localStorage.getItem('tr_cos') || 'null'); if (c && JERSEYS[c.jersey] && Array.isArray(c.owned)) COS = Object.assign(COS, c);
   const u = JSON.parse(localStorage.getItem('tr_up') || 'null'); if (u) ['magnet','shield','rocket'].forEach(k => UP[k] = Math.max(0, Math.min(2, u[k]|0)));
@@ -590,7 +589,7 @@ function drawAcc(g, kind){
 function rebuildFrames(){
   ['run','jump','v','slide'].forEach(k => [].concat(FR[k]).forEach(t => t.dispose()));
   FR.run = [0,1,2,3,4,5].map(i => frameTex('run', i*Math.PI/3)); FR.jump = frameTex('jump', 0); FR.v = frameTex('v', 0); FR.slide = slideTex();
-  if (!customTex) pMat.map = FR.v;
+  pMat.map = FR.v;
   $('heroImg').src = FR.v.image.toDataURL();
 }
 function drawChar(g, pose, ph){
@@ -709,7 +708,6 @@ function slideTex(){
   const t = new THREE.CanvasTexture(c); t.userData = { aspect:240/150 }; return t;
 }
 const FR = { run:[0,1,2,3,4,5].map(i => frameTex('run', i*Math.PI/3)), jump:frameTex('jump', 0), v:frameTex('v', 0), slide:slideTex() };
-let customTex = null, customAspect = 0.8;
 const pMat = new THREE.SpriteMaterial({ map:FR.run[0], transparent:true, alphaTest:0.05 });
 const pSprite = new THREE.Sprite(pMat); pSprite.center.set(0.5, 0); scene.add(pSprite);
 /* 머리 위 이름표 */
@@ -732,18 +730,70 @@ shadow.rotation.x = -Math.PI/2; shadow.position.y = 0.03; scene.add(shadow);
 const P = { lane:1, x:0, y:0, vy:0, slide:0, anim:0, tilt:0 };
 const P_W = 0.8, P_H = 1.75, P_SLIDE_H = 0.8;
 
-function useImage(src){
-  const img = new Image();
-  img.onload = () => { const t = new THREE.Texture(img); t.needsUpdate = true; customTex = t; customAspect = img.width / img.height; pMat.map = t; pMat.needsUpdate = true; };
-  img.src = src;
+try { localStorage.removeItem('tr_char'); } catch(err){}   // 예전 버전의 캐릭터 이미지 기록 정리
+
+/* ================= 탈것: 상점에서 사서 타면 더 빨라져요 ================= */
+const RIDES = {
+  none:  { name:'탈것 없음',   spd:0,    price:0 },
+  skate: { name:'스케이트보드', spd:0.08, price:200,  top:40, fl:0 },
+  hover: { name:'호버보드',     spd:0.16, price:450,  top:36, fl:0.18 },
+  cloud: { name:'무지개 구름',  spd:0.25, price:800,  top:26, fl:0.2 },
+  rocket:{ name:'로켓 보드',    spd:0.35, price:1200, top:34, fl:0.25 },
+};
+if (!RIDES[COS.ride]) COS.ride = 'none';
+if (!COS.owned.includes('ride:none')) COS.owned.push('ride:none');
+const rideMult = () => 1 + RIDES[COS.ride].spd;
+const RIDE_H = 0.62;
+function rr(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function drawRide(g, k){
+  g.lineWidth = 4; g.strokeStyle = OUT; g.lineJoin = 'round';
+  if (k === 'skate'){
+    [[48, 70], [152, 70]].forEach(([x, y]) => { g.fillStyle = '#8a8f9c'; g.fillRect(x - 12, 54, 24, 8); g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill(); g.stroke(); });
+    g.fillStyle = '#ff6fae'; rr(g, 14, 40, 172, 16, 8); g.fill(); g.stroke();
+    g.fillStyle = '#fff'; g.font = '13px Jua, sans-serif'; g.textAlign = 'center'; g.fillText('★ SE-EUN ★', 100, 53);
+  } else if (k === 'hover'){
+    const gl = g.createRadialGradient(100, 70, 4, 100, 70, 70); gl.addColorStop(0, 'rgba(127,227,255,.9)'); gl.addColorStop(1, 'rgba(127,227,255,0)');
+    g.fillStyle = gl; g.beginPath(); g.ellipse(100, 70, 86, 18, 0, 0, 7); g.fill();
+    g.fillStyle = '#38c9ff'; g.beginPath(); g.ellipse(100, 46, 88, 12, 0, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = '#e9fbff'; g.fillRect(30, 43, 140, 4);
+    [[40], [100], [160]].forEach(([x]) => { g.fillStyle = '#7fffd4'; g.beginPath(); g.arc(x, 57, 5, 0, 7); g.fill(); });
+  } else if (k === 'cloud'){
+    ['#ff5a6e', '#ffa53d', '#ffd23f', '#7cd957', '#38c9ff', '#9b6bff'].forEach((c, i) => { g.fillStyle = c; g.fillRect(52, 56 + i*5, 96, 5); });
+    g.fillStyle = '#ffffff';
+    [[50, 46, 24], [82, 36, 28], [118, 36, 28], [150, 46, 24], [100, 50, 30]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); });
+    g.strokeStyle = 'rgba(43,29,92,.35)'; g.lineWidth = 3;
+    [[50, 46, 24], [82, 36, 28], [118, 36, 28], [150, 46, 24]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, Math.PI*0.95, Math.PI*2.05); g.stroke(); });
+    g.fillStyle = '#ff9ab8'; [[78, 50], [122, 50]].forEach(([x, y]) => { g.beginPath(); g.ellipse(x, y, 7, 4, 0, 0, 7); g.fill(); });
+    g.fillStyle = OUT; [[86, 42], [114, 42]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); });
+  } else if (k === 'rocket'){
+    [[62], [138]].forEach(([x]) => {
+      g.fillStyle = '#ff7a3d'; g.beginPath(); g.moveTo(x - 14, 54); g.lineTo(x, 89); g.lineTo(x + 14, 54); g.closePath(); g.fill();
+      g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(x - 7, 54); g.lineTo(x, 76); g.lineTo(x + 7, 54); g.closePath(); g.fill();
+      g.fillStyle = '#5b6070'; rr(g, x - 13, 48, 26, 10, 3); g.fill(); g.stroke();
+    });
+    g.fillStyle = '#e0213b'; rr(g, 10, 34, 180, 16, 8); g.fill(); g.stroke();
+    g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(10, 42); g.lineTo(2, 42); g.lineTo(10, 34); g.closePath(); g.fill();
+    g.fillStyle = '#fff'; [[40], [100], [160]].forEach(([x]) => { g.beginPath(); g.arc(x, 42, 3.5, 0, 7); g.fill(); });
+  }
 }
-document.getElementById('charFile').addEventListener('change', e => {
-  const f = e.target.files[0]; if (!f) return;
-  const r = new FileReader();
-  r.onload = () => { useImage(r.result); try { localStorage.setItem('tr_char', r.result); } catch(err){} };
-  r.readAsDataURL(f);
-});
-try { const saved = localStorage.getItem('tr_char'); if (saved) useImage(saved); } catch(err){}
+const rideTex = {};
+function getRideTex(k){
+  if (!rideTex[k]){ const [c, g] = canvas(200, 90); drawRide(g, k); rideTex[k] = new THREE.CanvasTexture(c); if (document.fonts) document.fonts.ready.then(() => { g.clearRect(0, 0, 200, 90); drawRide(g, k); rideTex[k].needsUpdate = true; }); }
+  return rideTex[k];
+}
+const rideSprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent:true, alphaTest:0.05 }));
+rideSprite.center.set(0.5, 0); rideSprite.scale.set(RIDE_H*200/90, RIDE_H, 1); rideSprite.visible = false; scene.add(rideSprite);
+function setRide(){ const r = RIDES[COS.ride]; rideSprite.visible = COS.ride !== 'none'; if (rideSprite.visible){ rideSprite.material.map = getRideTex(COS.ride); rideSprite.material.needsUpdate = true; } }
+setRide();
+// 탈것 위치 · 캐릭터가 올라설 높이
+function placeRide(baseY){
+  if (COS.ride === 'none') return 0;
+  const r = RIDES[COS.ride], bob = r.fl ? r.fl + Math.sin(time*5)*0.05 : 0;
+  rideSprite.position.set(P.x, baseY + bob, 0.05);
+  rideSprite.material.rotation = P.tilt*0.15;
+  if (COS.ride === 'rocket' && state === 'play' && Math.random() < 0.3) burst(P.x + (Math.random() < 0.5 ? -0.4 : 0.4), baseY + bob, 0.2, [0xffd23f, 0xff7a3d], 1);
+  return bob + (90 - r.top)/90*RIDE_H - 0.04;
+}
 
 /* ================= 틱톡 까마귀 ================= */
 function crowTex(up){
@@ -1599,6 +1649,7 @@ const saveCos = () => { try { localStorage.setItem('tr_cos', JSON.stringify(COS)
 const SHOP = {
   jersey:[ ['blue','파란 유니폼',0], ['red','빨간 유니폼',150], ['pink','분홍 유니폼',200], ['green','초록 유니폼',200], ['purple','보라 유니폼',250], ['gold','황금 유니폼',400] ],
   acc:[ ['ribbon','빨간 리본',0], ['star','별 머리핀',150], ['cat','고양이 귀',250], ['crown','왕관',400] ],
+  ride:Object.keys(RIDES).map(k => [k, RIDES[k].name, RIDES[k].price]),
   up:[ ['magnet','자석 시간 +2초'], ['shield','방패 시간 +5초'], ['rocket','로켓 시간 +1.5초'] ],
 };
 const UP_PRICE = [200, 400];
@@ -1613,13 +1664,14 @@ function renderShop(){
     const b = document.createElement('button'); b.textContent = btnText; b.disabled = disabled; b.className = on ? 'ghost' : '';
     b.addEventListener('click', fn); it.append(a, s, b); grid.append(it);
   };
-  [['jersey', '유니폼 색'], ['acc', '머리 장식']].forEach(([key, title]) => {
+  [['ride', '탈것 (타면 더 빨라져요)'], ['jersey', '유니폼 색'], ['acc', '머리 장식']].forEach(([key, title]) => {
     const grid = section(title);
     SHOP[key].forEach(([id, name, price]) => {
       const owned = COS.owned.includes(key + ':' + id), on = COS[key] === id;
-      item(grid, name, owned ? '보유 중' : `🍫 ${price}`, on ? '착용 중' : owned ? '착용' : '사기', on, on || (!owned && wallet < price), () => {
+      const spd = key === 'ride' && RIDES[id].spd ? ` · 속도 +${Math.round(RIDES[id].spd*100)}%` : '';
+      item(grid, name, (owned ? '보유 중' : `🍫 ${price}`) + spd, on ? '착용 중' : owned ? '착용' : '사기', on, on || (!owned && wallet < price), () => {
         if (!owned){ wallet -= price; COS.owned.push(key + ':' + id); saveWallet(); SFX.gold(); }
-        COS[key] = id; saveCos(); rebuildFrames(); renderShop();
+        COS[key] = id; saveCos(); if (key === 'ride') setRide(); else rebuildFrames(); renderShop();
       });
     });
   });
@@ -1693,7 +1745,7 @@ $('misClose').addEventListener('click', () => { showOnly('startOv'); refreshWall
 function reset(){
   for (let i = active.length - 1; i >= 0; i--) release(i);
   for (const p of parts){ scene.remove(p); (p.userData.t === 'd' ? dustPool : partPool).push(p); } parts.length = 0;
-  speed = CFG.startSpeed; dist = 0; chocs = 0; golds = 0; nextRow = 28; nextDeco = 0; shake = 0; magnet = 0; crowDrop = 8; portalZ = null;
+  speed = CFG.startSpeed*rideMult(); dist = 0; chocs = 0; golds = 0; nextRow = 28; nextDeco = 0; shake = 0; magnet = 0; crowDrop = 8; portalZ = null;
   eraIdx = 0; nextEraAt = CFG.eraEvery;
   revives = 0; invT = 0; quiz = null; pSprite.visible = true;
   runReset(); combo = 0; comboT = 0; laneT = 9; shieldT = 0; rocketT = 0; dblT = 0; powerIn = 16; powerReady = false; gateIn = 260; curGate = null;
@@ -1981,7 +2033,7 @@ function update(dt){
   time += dt;
   const playing = state === 'play';
   if (playing){
-    speed += (speedAt(dist) - speed) * Math.min(1, dt);
+    speed += (speedAt(dist)*rideMult() - speed) * Math.min(1, dt);
     dist += speed*dt;
     if (magnet > 0) magnet -= dt;
     // 포털 등장 → 통과하면 다음 시대
@@ -2004,19 +2056,18 @@ function update(dt){
   const air = P.y > 0.05, sliding = P.slide > 0 && !air;
   const h = sliding ? P_SLIDE_H : P_H;
   updatePowers(dt, playing, h);
-  if (customTex){
-    const w = P_H * customAspect;
-    pSprite.scale.set(sliding ? w*1.2 : w, sliding ? P_SLIDE_H : P_H, 1);
-    pSprite.position.set(P.x, P.y + (air || sliding || !playing ? 0 : Math.abs(Math.sin(P.anim*1.6))*0.12), 0);
-  } else {
-    const tex = state === 'ready' ? FR.v : sliding ? FR.slide : air ? FR.jump : FR.run[(P.anim|0) % 6];
+  {
+    const riding = COS.ride !== 'none', lift = placeRide(P.y);
+    const tex = state === 'ready' ? FR.v : sliding ? FR.slide : (air || riding) ? (riding && !air ? FR.run[0] : FR.jump) : FR.run[(P.anim|0) % 6];
     if (pMat.map !== tex){ pMat.map = tex; }
     const hh = sliding ? P_SLIDE_H*1.15 : P_H;
     pSprite.scale.set(hh * tex.userData.aspect, hh, 1);
-    pSprite.position.set(P.x, P.y + (air || sliding || !playing ? 0 : Math.abs(Math.sin(P.anim*Math.PI/3*3))*0.06), 0);
+    pSprite.position.set(P.x, P.y + lift + (air || sliding || !playing || riding ? 0 : Math.abs(Math.sin(P.anim*Math.PI/3*3))*0.06), 0);
+    rideSprite.visible = riding && pSprite.visible !== false;
   }
   if (invT > 0 && playing) invT -= dt;
   pSprite.visible = invT <= 0 || (time*12|0) % 2 === 0;
+  if (COS.ride !== 'none') rideSprite.visible = pSprite.visible;
   pMat.rotation = P.tilt*0.22;
   shadow.position.x = P.x; shadow.scale.setScalar(Math.max(0.45, 1 - P.y*0.22));
   tag.position.set(pSprite.position.x, pSprite.position.y + pSprite.scale.y + 0.08, 0);
