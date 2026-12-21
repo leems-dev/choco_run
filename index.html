@@ -177,7 +177,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
       <button class="ghost shopOpen">초콜릿 상점</button>
       <button class="ghost misOpen">오늘의 미션</button>
     </div>
-    <div class="row"><button class="ghost musicT">음악 켬</button><button class="ghost sfxT">효과음 켬</button><button class="ghost gfxT">그래픽 최고</button></div>
+    <div class="row"><button class="ghost musicT">음악 켬</button><button class="ghost sfxT">효과음 켬</button></div>
   </div>
 
   <div class="ov" id="storyOv" hidden>
@@ -239,7 +239,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
   <div class="ov" id="pauseOv" hidden>
     <h1>잠깐 쉬는 중</h1>
     <div class="row"><button id="resumeBtn">계속 달리기</button></div>
-    <div class="row"><button class="ghost musicT">음악 켬</button><button class="ghost sfxT">효과음 켬</button><button class="ghost gfxT">그래픽 최고</button></div>
+    <div class="row"><button class="ghost musicT">음악 켬</button><button class="ghost sfxT">효과음 켬</button></div>
   </div>
 </div>
 
@@ -331,7 +331,7 @@ function drawSpeedFx(dt){
 }
 /* 그래픽 품질: 최고(빛 번짐·색 보정·고해상도) / 보통(가벼움) */
 let GFX = 'high', gfxUser = false;
-try { const v = localStorage.getItem('tr_gfx'); if (v === 'high' || v === 'mid'){ GFX = v; gfxUser = true; } } catch(e){}
+try { localStorage.removeItem('tr_gfx'); } catch(e){}   // 예전 버전의 그래픽 버튼 선택 기록 정리 (지금은 기기 성능에 따라 자동)
 const MAX_ANISO = renderer.capabilities.getMaxAnisotropy();
 const FX_SHADER = {
   uniforms:{ tDiffuse:{ value:null }, uBlur:{ value:0 }, uC:{ value:new THREE.Vector2(0.5, 0.45) }, uVig:{ value:0.28 }, uWarm:{ value:0 } },
@@ -378,7 +378,6 @@ function applyGfx(){
   if (sun.shadow.mapSize.x !== ms){ sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } }
   if (hi) buildComposer();
   if (composer) composer.setPixelRatio(renderer.getPixelRatio());
-  document.querySelectorAll('.gfxT').forEach(b => b.textContent = hi ? '그래픽 최고' : '그래픽 보통');
   resize();
 }
 function useFx(){ return GFX === 'high' && composer; }
@@ -1991,10 +1990,214 @@ function fxUpdate(dt, move, playing){
   if (boss.visible){ bossAura.position.copy(boss.position); bossAura.position.z -= 0.2; bossAura.scale.setScalar(BOSS_H*1.5*(1 + Math.sin(time*8)*0.06)); bossAura.material.opacity += ((rage ? 0.75 : 0.18) - bossAura.material.opacity)*Math.min(1, dt*3); bossAura.material.color.setHex(rage ? 0xff3b3b : 0xb9e6ff); }
 }
 
+/* ================= 푸들 포도: 보스전 뼈다귀 → 포도가 먹깨비를 깨물기 ================= */
+// 포도 그림 (살구색 토이 푸들 + 포도색 반다나)
+function drawPoodle(g, pose){
+  const FUR = '#f4d3aa', SH = '#e3b07c', OL = '#8a5530';
+  const puffs = (list, fill) => {
+    g.fillStyle = OL; for (const [x, y, r] of list){ g.beginPath(); g.arc(x, y, r + 3, 0, 7); g.fill(); }
+    g.fillStyle = fill; for (const [x, y, r] of list){ g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+    g.strokeStyle = 'rgba(170,110,60,.45)'; g.lineWidth = 1.6;
+    for (const [x, y, r] of list){ g.beginPath(); g.arc(x - r*0.25, y - r*0.1, r*0.45, 3.6, 5.6); g.stroke(); }
+  };
+  const run = pose === 'run1' ? 1 : pose === 'run0' ? -1 : 0, bite = pose === 'bite';
+  // 꼬리 방울
+  puffs([[150 + run*3, 96, 11]], FUR);
+  // 다리 + 발 방울
+  g.fillStyle = OL;
+  [[78, 6*run], [92, -6*run], [108, 6*run], [122, -6*run]].forEach(([x, o]) => { g.fillRect(x - 5, 128, 10, 22 + o*0.5); });
+  g.fillStyle = SH;
+  [[78, 6*run], [92, -6*run], [108, 6*run], [122, -6*run]].forEach(([x, o]) => { g.fillRect(x - 3, 128, 6, 21 + o*0.5); });
+  puffs([[78, 152 + 2*run, 9], [92, 152 - 2*run, 9], [108, 152 + 2*run, 9], [122, 152 - 2*run, 9]], FUR);
+  // 몸통
+  puffs([[84, 118, 22], [116, 118, 22], [100, 110, 24], [100, 128, 18]], FUR);
+  // 포도색 반다나 + 포도 장식
+  g.fillStyle = '#7b3fb8'; g.strokeStyle = '#3f1d66'; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(72, 94); g.quadraticCurveTo(100, 104, 128, 94); g.lineTo(100, 124); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#a874e0'; [[96, 104], [104, 104], [100, 111], [92, 98], [108, 98]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fill(); });
+  g.fillStyle = '#4caf50'; g.beginPath(); g.ellipse(103, 95, 4, 2, -0.5, 0, 7); g.fill();
+  // 귀 (길고 복슬복슬)
+  const ew = bite ? -4 : 0;
+  puffs([[60 + ew, 66, 14], [56 + ew, 82, 13], [60 + ew, 97, 11]], SH);
+  puffs([[140 - ew, 66, 14], [144 - ew, 82, 13], [140 - ew, 97, 11]], SH);
+  // 머리 + 정수리 방울
+  puffs([[100, 36, 15], [88, 42, 12], [112, 42, 12]], FUR);
+  puffs([[80, 64, 20], [120, 64, 20], [100, 58, 24], [100, 78, 22]], FUR);
+  // 정수리 리본
+  g.fillStyle = '#ff6fae'; g.strokeStyle = '#b3306e'; g.lineWidth = 2.5;
+  g.beginPath(); g.moveTo(100, 30); g.lineTo(86, 22); g.lineTo(88, 38); g.closePath(); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(100, 30); g.lineTo(114, 22); g.lineTo(112, 38); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#ffd1e6'; g.beginPath(); g.arc(100, 30, 4, 0, 7); g.fill();
+  // 주둥이
+  g.fillStyle = '#fbe6cc'; g.beginPath(); g.ellipse(100, 84, 15, 11, 0, 0, 7); g.fill();
+  // 눈
+  const eye = (x) => {
+    g.fillStyle = '#2a1608'; g.beginPath(); g.ellipse(x, 66, 7, bite ? 4 : 8, 0, 0, 7); g.fill();
+    if (!bite){ g.fillStyle = '#fff'; g.beginPath(); g.arc(x + 2.5, 63, 2.8, 0, 7); g.fill(); g.beginPath(); g.arc(x - 2, 69, 1.4, 0, 7); g.fill(); }
+  };
+  eye(86); eye(114);
+  if (bite){ g.strokeStyle = '#2a1608'; g.lineWidth = 3; g.beginPath(); g.moveTo(78, 56); g.lineTo(92, 60); g.moveTo(122, 56); g.lineTo(108, 60); g.stroke(); }
+  // 볼
+  g.fillStyle = 'rgba(255,120,150,.45)'; g.beginPath(); g.ellipse(76, 80, 6, 4, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(124, 80, 6, 4, 0, 0, 7); g.fill();
+  // 코
+  g.fillStyle = '#2a1608'; g.beginPath(); g.ellipse(100, 78, 5.5, 4, 0, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.arc(98, 76.5, 1.5, 0, 7); g.fill();
+  // 입
+  g.strokeStyle = '#5a2e18'; g.lineWidth = 2.2;
+  if (bite){
+    g.fillStyle = '#7a1f2b'; g.beginPath(); g.ellipse(100, 92, 10, 8, 0, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = '#fff'; [[93, 86], [107, 86]].forEach(([x, y]) => { g.beginPath(); g.moveTo(x - 3, y); g.lineTo(x + 3, y); g.lineTo(x, y + 6); g.closePath(); g.fill(); });
+  } else {
+    g.beginPath(); g.moveTo(100, 82); g.lineTo(100, 86); g.moveTo(92, 85); g.quadraticCurveTo(96, 90, 100, 86); g.quadraticCurveTo(104, 90, 108, 85); g.stroke();
+    g.fillStyle = '#ff7a95'; g.beginPath(); g.ellipse(101, 92, 4.5, 5.5, 0, 0, 7); g.fill();
+  }
+}
+const PODO_F = {};
+['run0', 'run1', 'bite'].forEach(p => { const [c, g] = canvas(200, 170); drawPoodle(g, p); PODO_F[p] = new THREE.CanvasTexture(c); });
+const PODO_H = 1.25, PODO_W = PODO_H*200/170;
+const podo = new THREE.Sprite(new THREE.SpriteMaterial({ map:PODO_F.run0, transparent:true, alphaTest:0.05, fog:false }));
+podo.center.set(0.5, 0); podo.scale.set(PODO_W, PODO_H, 1); podo.visible = false; scene.add(podo);
+const podoTag = makeTag('포도', '#c9a2ff'); podoTag.scale.set(1.2, 0.4, 1); podoTag.visible = false; scene.add(podoTag);
+
+// 말풍선 (세은 · 포도)
+function bubbleSprite(w, h){
+  const [c, g] = canvas(w, h), tex = new THREE.CanvasTexture(c);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, transparent:true, depthTest:false, fog:false }));
+  s.center.set(0.5, 0); s.visible = false; s.renderOrder = 10; scene.add(s);
+  s.userData = { c, g, tex, w, h, t:0 };
+  return s;
+}
+function sayOn(s, text, bg, line, font = 40){
+  const { g, tex, w, h } = s.userData; g.clearRect(0, 0, w, h);
+  const draw = () => {
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = bg; g.strokeStyle = line; g.lineWidth = 6; g.lineJoin = 'round';
+    const bh = h - 26, r = 26;
+    g.beginPath(); g.moveTo(r + 4, 4); g.arcTo(w - 4, 4, w - 4, bh, r); g.arcTo(w - 4, bh, 4, bh, r);
+    g.lineTo(w/2 + 14, bh); g.lineTo(w/2, h - 4); g.lineTo(w/2 - 14, bh); g.arcTo(4, bh, 4, 4, r); g.arcTo(4, 4, w - 4, 4, r); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#2b1d5c'; g.font = `${font}px Jua, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w/2, bh/2 + 3);
+    tex.needsUpdate = true;
+  };
+  draw(); if (document.fonts) document.fonts.ready.then(draw);
+  s.userData.t = 2.0; s.visible = true;
+}
+const seeunSay = bubbleSprite(340, 110), podoSay = bubbleSprite(200, 100);
+
+// 뼈다귀 아이템
+const boneTex = (() => {
+  const [c, g] = canvas(160, 90);
+  const shape = () => { g.beginPath(); g.roundRect ? g.roundRect(40, 34, 80, 22, 8) : g.rect(40, 34, 80, 22);
+    [[38, 32], [38, 58], [122, 32], [122, 58]].forEach(([x, y]) => { g.moveTo(x + 16, y); g.arc(x, y, 16, 0, 7); }); };
+  g.fillStyle = '#8a5530'; g.save(); g.translate(80, 45); g.scale(1.08, 1.12); g.translate(-80, -45); shape(); g.fill(); g.restore();
+  g.fillStyle = '#fffaf0'; shape(); g.fill();
+  g.fillStyle = 'rgba(230,200,150,.6)'; g.fillRect(44, 48, 72, 6);
+  return new THREE.CanvasTexture(c);
+})();
+const BONE_SIGN_TEX = (() => { const [c, g] = canvas(232, 96); const tex = new THREE.CanvasTexture(c);
+  const draw = () => { g.clearRect(0, 0, 232, 96); g.fillStyle = '#a874e0'; g.strokeStyle = '#fff'; g.lineWidth = 7; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(30, 6); g.arcTo(226, 6, 226, 70, 24); g.arcTo(226, 70, 6, 70, 24); g.lineTo(128, 70); g.lineTo(116, 90); g.lineTo(104, 70); g.arcTo(6, 70, 6, 6, 24); g.arcTo(6, 6, 226, 6, 24); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#fff'; g.font = '38px Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('포도 부르기!', 116, 40); tex.needsUpdate = true; };
+  draw(); if (document.fonts) document.fonts.ready.then(draw); return tex; })();
+const BONE_FLOOR = new THREE.MeshBasicMaterial({ color:0xa874e0, transparent:true, opacity:0.5, depthWrite:false });
+function buildBone(){
+  const g = new THREE.Group();
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map:dustTex, color:0xd8b4ff, blending:THREE.AdditiveBlending, transparent:true, depthWrite:false, opacity:0.8 }));
+  glow.scale.setScalar(2.2); g.add(glow);
+  const b = new THREE.Sprite(new THREE.SpriteMaterial({ map:boneTex, transparent:true })); b.scale.set(1.3, 0.73, 1); g.add(b);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.05, 28), BONE_FLOOR); ring.rotation.x = -Math.PI/2; g.add(ring);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map:BONE_SIGN_TEX, transparent:true, fog:false })); s.scale.set(1.6, 0.66, 1); s.position.y = 1.0; g.add(s);
+  g.userData.kind = 'bone'; g.userData.ring = ring; g.userData.sign = s; g.userData.bone = b; return g;
+}
+let boneCD = 0, boneOut = false, podoSeen = 0;
+function spawnBone(){
+  const b = take('bone', buildBone);
+  b.position.set(CFG.lanes[Math.random()*3|0], 4, CFG.bossZ + 1.5);
+  Object.assign(b.userData, { by:0.95, vy:0, falling:true });
+  boneOut = true;
+}
+const bark = () => { tone(760, 520, 0.09, 'square', 0.07); tone(820, 560, 0.09, 'square', 0.07, 0.14); };
+function gotBone(o){
+  boneOut = false; buzz(50);
+  fxSpark(o.position.x, o.position.y, 0.2, [0xd8b4ff, 0xffffff, 0xff8fd0], 12, 5, 0.6);
+  sayOn(seeunSay, '포도야 도와줘!', '#fff4fb', '#ff6fae', 44);
+  SFX.gold();
+  if (mode === 'boss' && dog.st === 'off') setTimeout(callPodo, 450);
+  else popup(`멍! +${addBonus(50)}`, '#d8b4ff');
+}
+// 포도 움직임: 등장 → 먹깨비에게 달려감 → 점프해서 깨물기(2번) → 돌아가기
+const dog = { st:'off', t:0, x:0, y:0, z:0, sx:0, sz:0, hits:0 };
+function callPodo(){
+  if (state !== 'play' || mode !== 'boss') return;
+  Object.assign(dog, { st:'enter', t:0, x:P.x + (P.lane === 2 ? -1.3 : 1.3), y:0, z:4.5, hits:0 });
+  podo.visible = podoTag.visible = true; bark();
+  popup('🐩 푸들 포도 등장!', '#c9a2ff', true);
+  fxSpark(dog.x, 0.6, dog.z - 1, [0xd8b4ff, 0xffffff], 14, 4, 0.6);
+}
+function podoUpdate(dt, move, playing){
+  // 말풍선
+  for (const s of [seeunSay, podoSay]){
+    const u = s.userData; if (!s.visible) continue;
+    u.t -= dt; if (u.t <= 0){ s.visible = false; continue; }
+    const pop = Math.min(1, (2.0 - u.t)*6), k = pop < 1 ? 0.6 + 0.4*pop + Math.sin(pop*Math.PI)*0.15 : 1;
+    const base = s === seeunSay ? 2.7 : 1.6;
+    s.scale.set(base*k, base*k*u.h/u.w, 1);
+    s.material.opacity = Math.min(1, u.t*3);
+  }
+  seeunSay.position.set(P.x, P.y + 2.45, 0.3);
+  // 뼈다귀 등장 (보스전 중, 한 번에 하나)
+  if (playing && mode === 'boss' && dog.st === 'off' && !boneOut){
+    if (podoSeen !== bossNo + 1){ podoSeen = bossNo + 1; boneCD = 7; }
+    if ((boneCD -= dt) <= 0){ spawnBone(); boneCD = rnd(14, 18); }
+  }
+  if (dog.st === 'off') return;
+  dog.t += dt;
+  const bx = boss.position.x, bz = boss.position.z;
+  let pose = ((time*10)|0) % 2 ? 'run1' : 'run0';
+  if (dog.st === 'enter'){
+    const k = Math.min(1, dog.t/0.55);
+    dog.z = 4.5 + (-1.5 - 4.5)*k; dog.y = Math.abs(Math.sin(dog.t*14))*0.35;
+    if (k >= 1){ dog.st = 'dash'; dog.t = 0; dog.sx = dog.x; dog.sz = dog.z; sayOn(podoSay, '멍멍!', '#f3e8ff', '#a874e0', 46); bark(); }
+  } else if (dog.st === 'dash'){
+    const k = Math.min(1, dog.t/0.9), tz = bz + 3;
+    dog.x = dog.sx + (bx - dog.sx)*k; dog.z = dog.sz + (tz - dog.sz)*k; dog.y = Math.abs(Math.sin(dog.t*16))*0.45;
+    if ((dog.t*30|0) % 2) fxSpark(dog.x, 0.3, dog.z + 0.3, 0xd8b4ff, 1, 0.5, 0.35, 0.45, true);
+    if (mode !== 'boss'){ dog.st = 'back'; dog.t = 0; dog.sx = dog.x; dog.sz = dog.z; }
+    else if (k >= 1){ dog.st = 'leap'; dog.t = 0; dog.sx = dog.x; dog.sz = dog.z; }
+  } else if (dog.st === 'leap'){
+    const k = Math.min(1, dog.t/0.35);
+    dog.x = dog.sx + (bx + 1.5 - dog.sx)*k; dog.z = dog.sz + (bz + 0.8 - dog.sz)*k; dog.y = Math.sin(k*Math.PI*0.5)*BOSS_H*0.22;
+    pose = 'bite';
+    if (k >= 1){ dog.st = 'chew'; dog.t = 0; sayOn(podoSay, '앙!', '#f3e8ff', '#a874e0', 50); popup('포도의 깨물기 공격!', '#c9a2ff', true); }
+  } else if (dog.st === 'chew'){
+    pose = 'bite';
+    dog.x = bx + 1.5 + Math.sin(dog.t*40)*0.12; dog.z = bz + 0.8; dog.y = BOSS_H*0.22 + Math.sin(dog.t*30)*0.08;
+    if (dog.hits < 2 && dog.t > 0.12 + dog.hits*0.35){ dog.hits++; bark(); if (mode === 'boss') bossHit(); shake = 0.25; }
+    if (dog.t > 0.9 || (mode !== 'boss' && dog.hits > 0 && dog.t > 0.4)){ dog.st = 'back'; dog.t = 0; dog.sx = dog.x; dog.sz = dog.z; }
+  } else if (dog.st === 'back'){
+    const k = Math.min(1, dog.t/1.1);
+    dog.z = dog.sz + (5 - dog.sz)*k; dog.x = dog.sx + ((P.lane === 2 ? P.x - 1.3 : P.x + 1.3) - dog.sx)*k;
+    dog.y = Math.max(0, (dog.y > 0.5 ? dog.y - dt*12 : 0)) + Math.abs(Math.sin(dog.t*14))*0.3;
+    if (k >= 1){
+      dog.st = 'off'; podo.visible = podoTag.visible = false;
+      if (state === 'play') sayOn(seeunSay, '고마워, 포도야!', '#fff4fb', '#ff6fae', 40);
+    }
+  }
+  podo.material.map = PODO_F[pose];
+  // 멀리(먹깨비 쪽) 갈수록 크게 그려서 잘 보이게
+  const big = 1 + Math.min(1, Math.max(0, -dog.z/22))*2.4;
+  podo.scale.set(PODO_W*big, PODO_H*big, 1);
+  podo.position.set(dog.x, dog.y, dog.z);
+  podoTag.position.set(dog.x, dog.y + PODO_H*big + 0.25*big, dog.z); podoTag.scale.set(1.2*big, 0.4*big, 1);
+  podoSay.position.set(dog.x, dog.y + PODO_H*big + 0.6*big, dog.z); podoSay.scale.multiplyScalar(big);
+}
+function resetPodo(){
+  dog.st = 'off'; podo.visible = podoTag.visible = false; seeunSay.visible = podoSay.visible = false; boneOut = false; podoSeen = 0;
+}
+
 /* ================= 게임 흐름 ================= */
 function reset(){
   for (let i = active.length - 1; i >= 0; i--) release(i);
-  for (const p of parts){ scene.remove(p); (p.userData.t === 'd' ? dustPool : partPool).push(p); } parts.length = 0; fxClear();
+  for (const p of parts){ scene.remove(p); (p.userData.t === 'd' ? dustPool : partPool).push(p); } parts.length = 0; fxClear(); resetPodo();
   speed = CFG.startSpeed*rideMult(); dist = 0; chocs = 0; golds = 0; nextRow = 28; nextDeco = 0; shake = 0; magnet = 0; crowDrop = 8; portalZ = null;
   eraIdx = 0; nextEraAt = CFG.eraEvery;
   revives = 0; invT = 0; quiz = null; pSprite.visible = true;
@@ -2294,7 +2497,6 @@ document.querySelectorAll('.musicT').forEach(btn => btn.addEventListener('click'
   if (musicOn && state === 'play') musicStart(false); else musicStop();
 }));
 document.querySelectorAll('.sfxT').forEach(btn => btn.addEventListener('click', () => { muted = !muted; audioOn(); muteLabel(); try { localStorage.setItem('tr_mute', muted ? '1' : '0'); } catch(e){} }));
-document.querySelectorAll('.gfxT').forEach(btn => btn.addEventListener('click', () => { GFX = GFX === 'high' ? 'mid' : 'high'; gfxUser = true; try { localStorage.setItem('tr_gfx', GFX); } catch(e){} applyGfx(); }));
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); });
 
 /* ================= 업데이트 ================= */
@@ -2391,6 +2593,14 @@ function update(dt){
       if (playing && Math.abs(o.position.z) < 0.9 && Math.abs(o.position.x - P.x) < 0.95 && o.position.y > P.y - 0.4 && o.position.y < P.y + h + 0.5){
         burst(o.position.x, o.position.y, 0, [0xffd23f, 0x6b3a1f], 10); release(i); fireShot(); continue;
       }
+    } else if (u.kind === 'bone'){
+      u.ring.position.y = 0.04 - o.position.y; u.sign.position.y = 1.0 + Math.sin(time*8)*0.08; u.bone.material.rotation = Math.sin(time*5)*0.35;
+      if (u.falling){ u.vy -= 18*dt; o.position.y += u.vy*dt; if (o.position.y <= u.by){ o.position.y = u.by; u.falling = false; } }
+      else o.position.y = u.by + Math.sin(time*6)*0.12;
+      if (o.position.z > 1.5) boneOut = false;
+      if (playing && Math.abs(o.position.z) < 0.9 && Math.abs(o.position.x - P.x) < 0.95 && o.position.y > P.y - 0.4 && o.position.y < P.y + h + 0.5){
+        gotBone(o); release(i); continue;
+      }
     } else if (u.kind === 'power'){
       o.position.y = u.by + Math.sin(time*4)*0.15; o.children[0].material.rotation = Math.sin(time*3)*0.2;
       if (playing && Math.abs(o.position.z) < 0.9 && Math.abs(o.position.x - P.x) < 1.0 && P.y < 2.6){
@@ -2411,6 +2621,7 @@ function update(dt){
   }
 
   fxUpdate(dt, move, playing);
+  podoUpdate(dt, move, playing);
   // 파티클
   for (let i = parts.length - 1; i >= 0; i--){
     const p = parts[i], u = p.userData;
