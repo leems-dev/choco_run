@@ -29,6 +29,7 @@ canvas{display:block;width:100%;height:100%}
 #bossHud span{font-size:13px;opacity:.9;margin-left:6px}
 #bossHud .bhp{height:12px;border-radius:9px;background:rgba(0,0,0,.35);border:2px solid #fff;overflow:hidden;margin-top:3px}
 #bossHud .bhp i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff5a6e,#ffb347);transition:width .25s}
+#speedFx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .6s}
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;gap:14px;padding:24px;text-align:center;background:radial-gradient(circle at 50% 40%,rgba(43,29,92,.45),rgba(20,13,46,.88))}
 .ov h1{margin:0;font-size:clamp(40px,9vw,64px);line-height:1.05;font-weight:400;color:var(--acc);text-shadow:0 5px 0 #8a3a0a}
@@ -150,6 +151,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
   <div id="pops"></div>
   <div id="bossHud" hidden><b>먹깨비</b><span id="bossHpTxt"></span><div class="bhp"><i id="bossHp"></i></div></div>
   <div id="banner"><b id="bannerT"></b><span id="bannerS"></span></div>
+  <canvas id="speedFx"></canvas>
   <div id="flash"></div>
   <button id="pauseBtn" class="pauseTop" hidden aria-label="일시정지">Ⅱ</button>
 
@@ -175,7 +177,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
       <button class="ghost shopOpen">초콜릿 상점</button>
       <button class="ghost misOpen">오늘의 미션</button>
     </div>
-    <div class="row"><button class="ghost musicT">음악 켬</button><button class="ghost sfxT">효과음 켬</button></div>
+    <div class="row"><button class="ghost musicT">음악 켬</button><button class="ghost sfxT">효과음 켬</button><button class="ghost gfxT">그래픽 최고</button></div>
   </div>
 
   <div class="ov" id="storyOv" hidden>
@@ -202,7 +204,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
   <div class="ov" id="shopOv" hidden>
     <h1><small>모은 초콜릿으로 세은이를 꾸며요</small>초콜릿 상점</h1>
     <div class="walletTxt" id="shopWallet"></div>
-    <div class="shopPrev"><canvas id="prevCv" width="200" height="270"></canvas><div><b id="prevName"></b><p id="prevInfo"></p><div class="row"><button id="prevBtn" hidden></button><button id="prevReset" class="ghost">되돌리기</button></div></div></div>
+    <div class="shopPrev"><canvas id="prevCv" width="400" height="540"></canvas><div><b id="prevName"></b><p id="prevInfo"></p><div class="row"><button id="prevBtn" hidden></button><button id="prevReset" class="ghost">되돌리기</button></div></div></div>
     <div class="shopBox" id="shopList"></div>
     <div class="row"><button id="shopClose">닫기</button></div>
   </div>
@@ -224,8 +226,8 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 
   <div class="ov" id="quizOv" hidden>
     <h1>앗, 부딪혔어요!</h1>
-    <p><b>5초 안에</b> 산수 문제를 <b>한 번에</b> 맞히면 계속 달릴 수 있어요!</p>
-    <div class="qtime"><div class="bar"><i id="qTimeBar"></i></div><span id="qTimeTxt">5초</span></div>
+    <p><b id="qSecTxt">10초 안에</b> 산수 문제를 <b>한 번에</b> 맞히면 계속 달릴 수 있어요!</p>
+    <div class="qtime"><div class="bar"><i id="qTimeBar"></i></div><span id="qTimeTxt">10초</span></div>
     <div class="qbox"><div id="qLv"></div><div id="qText"></div><div class="qans" id="qAns" aria-live="polite"></div></div>
     <div class="pad" id="qPad">
       <button>1</button><button>2</button><button>3</button><button>4</button><button>5</button><button>6</button><button>7</button><button>8</button><button>9</button>
@@ -237,11 +239,17 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
   <div class="ov" id="pauseOv" hidden>
     <h1>잠깐 쉬는 중</h1>
     <div class="row"><button id="resumeBtn">계속 달리기</button></div>
-    <div class="row"><button class="ghost musicT">음악 켬</button><button class="ghost sfxT">효과음 켬</button></div>
+    <div class="row"><button class="ghost musicT">음악 켬</button><button class="ghost sfxT">효과음 켬</button><button class="ghost gfxT">그래픽 최고</button></div>
   </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script>
 {
 /* ================= 설정 ================= */
@@ -253,6 +261,7 @@ const CFG = {
   bossHp: 7, bossInterval: 1.7, bossZ: -26,   // 보스: 체력(보스마다 +1, 최대 11) · 공격 간격(초) · 거리
   jumpV: 10.2, gravity: 29, fastFall: 60, slideTime: 0.65,
   jumpBuffer: 0.2,   // 착지 직전 점프 선입력 허용 시간(초)
+  rocketBoost: 1.65, // 로켓 중 달리기 속도 배수
   hitGrace: 0.25,    // 충돌 판정 여유(클수록 너그러움)
   upBias: 0.7,       // 위쪽 대각선 스와이프를 점프로 볼 기준 (작을수록 점프로 잘 인식)
   spawnZ: -90, killZ: 10,
@@ -283,7 +292,7 @@ const themeOf = era => THEMES[((era % THEMES.length) + THEMES.length) % THEMES.l
 
 /* ================= 렌더러 · 장면 ================= */
 const wrap = document.getElementById('wrap');
-const renderer = new THREE.WebGLRenderer({ antialias:true });
+const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -297,13 +306,85 @@ camera.lookAt(0, 1.2, -6);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x445566, 0.85); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 0.9);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;
 Object.assign(sun.shadow.camera, { left:-12, right:12, top:26, bottom:-12, near:1, far:45 });
 scene.add(sun); scene.add(sun.target);
 
+const sfx = document.getElementById('speedFx'), sfxG = sfx.getContext('2d');
+const STREAKS = Array.from({ length:90 }, () => ({ a:Math.random()*Math.PI*2, r:Math.random(), v:0.9 + Math.random()*1.4, w:1 + Math.random()*2.2, c:Math.random() < 0.25 ? '255,200,120' : '255,255,255' }));
+let sfxOn = false;
+function drawSpeedFx(dt){
+  const k = Math.max(rk, boostKick);
+  if (k < 0.02){ if (sfxOn){ sfxG.clearRect(0, 0, sfx.width, sfx.height); sfxOn = false; } return; }
+  sfxOn = true;
+  const W = sfx.width, H = sfx.height, cx = W/2, cy = H*0.45, R = Math.hypot(W, H)*0.6;
+  sfxG.clearRect(0, 0, W, H);
+  sfxG.lineCap = 'round';
+  for (const s of STREAKS){
+    s.r += dt*s.v*(1.4 + k*1.2);
+    if (s.r > 1.1){ s.r = 0.12 + Math.random()*0.2; s.a = Math.random()*Math.PI*2; }
+    const r0 = (0.18 + s.r*0.9)*R, len = (0.08 + s.r*0.35)*R*k, ca = Math.cos(s.a), sa = Math.sin(s.a);
+    sfxG.strokeStyle = `rgba(${s.c},${(0.55*k*Math.min(1, s.r*2)).toFixed(3)})`;
+    sfxG.lineWidth = s.w*(1 + s.r)*(W/700 + 0.6);
+    sfxG.beginPath(); sfxG.moveTo(cx + ca*r0, cy + sa*r0); sfxG.lineTo(cx + ca*(r0 + len), cy + sa*(r0 + len)); sfxG.stroke();
+  }
+}
+/* 그래픽 품질: 최고(빛 번짐·색 보정·고해상도) / 보통(가벼움) */
+let GFX = 'high', gfxUser = false;
+try { const v = localStorage.getItem('tr_gfx'); if (v === 'high' || v === 'mid'){ GFX = v; gfxUser = true; } } catch(e){}
+const MAX_ANISO = renderer.capabilities.getMaxAnisotropy();
+const FX_SHADER = {
+  uniforms:{ tDiffuse:{ value:null }, uBlur:{ value:0 }, uC:{ value:new THREE.Vector2(0.5, 0.45) }, uVig:{ value:0.28 }, uWarm:{ value:0 } },
+  vertexShader:'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader:`uniform sampler2D tDiffuse; uniform float uBlur; uniform float uVig; uniform float uWarm; uniform vec2 uC; varying vec2 vUv;
+    void main(){
+      vec2 c = uC; vec2 d = vUv - c; vec2 dv = vUv - vec2(0.5, 0.45);
+      vec4 col = texture2D(tDiffuse, vUv);
+      if (uBlur > 0.001){
+        vec4 acc = col; float wsum = 1.0;
+        float m = smoothstep(0.06, 0.45, length(d*vec2(1.0, 0.8)));
+        for (int i = 1; i < 12; i++){ float t = float(i)/11.0; vec4 s = texture2D(tDiffuse, c + d*(1.0 - uBlur*0.09*t*m)); float w = 1.0 - t*0.6; acc += s*w; wsum += w; }
+        col = acc / wsum;
+      }
+      float l = dot(col.rgb, vec3(0.299, 0.587, 0.114));
+      col.rgb = mix(vec3(l), col.rgb, 1.12);
+      col.rgb = (col.rgb - 0.5)*1.04 + 0.5;
+      float r = length(dv*vec2(1.0, 1.2));
+      float v = smoothstep(0.95, 0.3, r);
+      col.rgb *= mix(1.0, v, uVig);
+      col.rgb += vec3(1.0, 0.45, 0.1) * uWarm * smoothstep(0.35, 0.9, r) * 0.35;
+      gl_FragColor = vec4(clamp(col.rgb, 0.0, 1.0), 1.0);
+    }`
+};
+let composer = null, bloomPass = null, fxPass = null; const fxV = new THREE.Vector3();
+function buildComposer(){
+  if (composer || !(THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass && THREE.ShaderPass)) return;
+  try {
+    const w = Math.max(1, wrap.clientWidth), h = Math.max(1, wrap.clientHeight);
+    composer = new THREE.EffectComposer(renderer);
+    composer.addPass(new THREE.RenderPass(scene, camera));
+    bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(w, h), 0.32, 0.5, 0.94);
+    composer.addPass(bloomPass);
+    fxPass = new THREE.ShaderPass(FX_SHADER);
+    composer.addPass(fxPass);
+  } catch(e){ composer = null; }
+}
+function applyGfx(){
+  const hi = GFX === 'high';
+  renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 2 : 1.25));
+  const ms = hi ? 2048 : 1024;
+  if (sun.shadow.mapSize.x !== ms){ sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  if (hi) buildComposer();
+  if (composer) composer.setPixelRatio(renderer.getPixelRatio());
+  document.querySelectorAll('.gfxT').forEach(b => b.textContent = hi ? '그래픽 최고' : '그래픽 보통');
+  resize();
+}
+function useFx(){ return GFX === 'high' && composer; }
 function resize(){
   const w = wrap.clientWidth, h = wrap.clientHeight;
   renderer.setSize(w, h, false);
+  if (composer) composer.setSize(w, h);
+  sfx.width = Math.round(w*Math.min(devicePixelRatio, 1.5)); sfx.height = Math.round(h*Math.min(devicePixelRatio, 1.5));
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 const ro = new ResizeObserver(resize); ro.observe(wrap);
@@ -341,7 +422,8 @@ for (let i = 0; i < 9; i++){
 const backdrop = new THREE.Group(); scene.add(backdrop);
 
 /* ================= 트랙 ================= */
-function canvas(w, h){ const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+const TEX_S = 2;   // 그림 텍스처 해상도 배수
+function canvas(w, h){ const c = document.createElement('canvas'); c.width = w*TEX_S; c.height = h*TEX_S; c.lw = w; c.lh = h; const g = c.getContext('2d'); g.scale(TEX_S, TEX_S); g.imageSmoothingQuality = 'high'; return [c, g]; }
 const rnd = (a, b) => a + Math.random() * (b - a);
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 
@@ -376,7 +458,7 @@ const TRACK = {
     laneLines(g, '#18b8e8', true); return c; },
 };
 const trackTex = {};
-THEMES.forEach(t => { const tx = new THREE.CanvasTexture(TRACK[t.key]()); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(1, 20); tx.anisotropy = 4; trackTex[t.key] = tx; });
+THEMES.forEach(t => { const tx = new THREE.CanvasTexture(TRACK[t.key]()); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(1, 20); tx.anisotropy = renderer.capabilities.getMaxAnisotropy(); trackTex[t.key] = tx; });
 const groundMat = new THREE.MeshLambertMaterial({ map:trackTex.stone });
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 240), groundMat);
 ground.rotation.x = -Math.PI/2; ground.position.z = -80; ground.receiveShadow = true; scene.add(ground);
@@ -715,7 +797,7 @@ function frameTex(pose, ph){
 }
 function slideTex(){
   const [tmp,tg] = canvas(160,200); drawChar(tg, 'jump', 0);
-  const [c,g] = canvas(240,150); g.translate(120, 118); g.rotate(-1.3); g.drawImage(tmp, -80, -150);
+  const [c,g] = canvas(240,150); g.translate(120, 118); g.rotate(-1.3); g.drawImage(tmp, -80, -150, 160, 200);
   const t = new THREE.CanvasTexture(c); t.userData = { aspect:240/150 }; return t;
 }
 const FR = { run:[0,1,2,3,4,5].map(i => frameTex('run', i*Math.PI/3)), jump:frameTex('jump', 0), v:frameTex('v', 0), slide:slideTex() };
@@ -1405,7 +1487,7 @@ const RUN = {};   // 한 판 기록 (미션 진행에 사용)
 function runReset(){ Object.assign(RUN, { chocs:0, gates:0, power:0, maxCombo:0, near:0, boss:0, revive:0 }); }
 runReset();
 let combo = 0, comboT = 0, laneT = 9;
-let shieldT = 0, rocketT = 0, dblT = 0, rocketChocT = 0, flameT = 0;
+let shieldT = 0, rocketT = 0, dblT = 0, rocketChocT = 0, flameT = 0, rk = 0, boostKick = 0;
 let powerIn = 16, powerReady = false, gateIn = 260, curGate = null;
 let bossAct = null, specialCD = 6, rage = false;
 
@@ -1485,7 +1567,7 @@ function usePower(k){
   popup(`${POWERS[k].icon} ${POWERS[k].name}!`, POWERS[k].col, true);
   const d = POWERS[k].dur();
   if (k === 'shield') shieldT = d;
-  if (k === 'rocket'){ rocketT = d; rocketChocT = 0.4; P.slide = 0; slideQ = false; jumpBuf = 0; }
+  if (k === 'rocket'){ rocketT = d; rocketChocT = 0.4; P.slide = 0; slideQ = false; jumpBuf = 0; boostKick = 1; shake = Math.max(shake, 0.3); setTimeout(() => popup('슈우웅~ 초고속!', '#ff7a3d', true), 250); }
   if (k === 'double') dblT = d;
 }
 // 방패 거품
@@ -1522,11 +1604,11 @@ function updatePowers(dt, playing, h){
 /* ---------- 산수 문: 정답이 적힌 레인으로 지나가면 보상 ---------- */
 function numTex(w, h){ const [c, g] = canvas(w, h); return { c, g, tex:new THREE.CanvasTexture(c) }; }
 function drawLabel(L, text, bg, fg, font){
-  const { c, g, tex } = L; g.clearRect(0, 0, c.width, c.height);
+  const { c, g, tex } = L; g.clearRect(0, 0, c.lw, c.lh);
   g.fillStyle = bg; g.strokeStyle = '#2b1d5c'; g.lineWidth = 8; g.lineJoin = 'round';
-  const r = 26, w = c.width - 8, hh = c.height - 8;
+  const r = 26, w = c.lw - 8, hh = c.lh - 8;
   g.beginPath(); g.moveTo(4 + r, 4); g.arcTo(4 + w, 4, 4 + w, 4 + hh, r); g.arcTo(4 + w, 4 + hh, 4, 4 + hh, r); g.arcTo(4, 4 + hh, 4, 4, r); g.arcTo(4, 4, 4 + w, 4, r); g.closePath(); g.fill(); g.stroke();
-  g.fillStyle = fg; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, c.width/2, c.height/2 + 4);
+  g.fillStyle = fg; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, c.lw/2, c.lh/2 + 4);
   tex.needsUpdate = true;
 }
 function buildGate(){
@@ -1673,9 +1755,9 @@ let PREV = null, SEL = null;   // 미리보기 중인 꾸미기 · 고른 아이
 const SHOP_KEYS = [['ride', '탈것 (타면 더 빨라져요)'], ['jersey', '유니폼 색'], ['acc', '머리 장식']];
 function shopInfo(key, id){ const it = SHOP[key].find(x => x[0] === id); return { name:it[1], price:it[2], owned:COS.owned.includes(key + ':' + id), on:COS[key] === id, spd:key === 'ride' ? RIDES[id].spd : 0 }; }
 function drawPreview(){
-  const c = $('prevCv'), g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
+  const c = $('prevCv'), g = c.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 200, 270);
   const gr = g.createRadialGradient(100, 150, 20, 100, 150, 120); gr.addColorStop(0, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = gr; g.fillRect(0, 0, 200, 270);
   const keep = { jersey:COS.jersey, acc:COS.acc };
   COS.jersey = PREV.jersey; COS.acc = PREV.acc;
   const [tc, tg] = canvas(160, 200); drawChar(tg, 'v', 0);
@@ -1792,7 +1874,7 @@ function reset(){
   speed = CFG.startSpeed*rideMult(); dist = 0; chocs = 0; golds = 0; nextRow = 28; nextDeco = 0; shake = 0; magnet = 0; crowDrop = 8; portalZ = null;
   eraIdx = 0; nextEraAt = CFG.eraEvery;
   revives = 0; invT = 0; quiz = null; pSprite.visible = true;
-  runReset(); combo = 0; comboT = 0; laneT = 9; shieldT = 0; rocketT = 0; dblT = 0; powerIn = 16; powerReady = false; gateIn = 260; curGate = null;
+  runReset(); combo = 0; comboT = 0; laneT = 9; shieldT = 0; rocketT = 0; rk = 0; boostKick = 0; dblT = 0; powerIn = 16; powerReady = false; gateIn = 260; curGate = null;
   bossAct = null; rage = false; specialCD = 6; laneStrip.visible = false; $('pops').textContent = '';
   mode = 'run'; bossNo = 0; bossDone = false; bonus = 0; boss.visible = bossTag.visible = false; $('bossHud').hidden = true;
   for (const sh of shots){ scene.remove(sh.m); shotPool.push(sh.m); } shots.length = 0;
@@ -1813,43 +1895,37 @@ function start(){
 /* 부딪히면 초등 3학년 산수 문제: 한 번에 맞히면 그 자리에서 계속 달리기 */
 let quiz = null, revives = 0, invT = 0;
 const ri = (a, b) => a + Math.floor(Math.random()*(b - a + 1));
-// 부활할수록 어려워지는 산수 문제 (lv = 이번 판에서 이미 부활한 횟수)
-//  1단계: 받아올림/받아내림 없는 두 자리 ± 두 자리
-//  2단계: 받아올림/받아내림 있는 두 자리 ± 두 자리
-//  3단계: 두 자리 × 한 자리
-//  4단계부터: 세 자리 ± 두 자리 (받아올림/받아내림)
-const QUIZ_LV = ['★ 쉬움', '★★ 보통', '★★★ 어려움', '★★★★ 아주 어려움'];
+// 부활 산수 문제 (lv = 이번 판에서 이미 부활한 횟수, 2단계까지)
+//  1번째 문제: 받아올림/받아내림 없는 두 자리 ± 두 자리
+//  2번째부터: 받아올림/받아내림 있는 두 자리 ± 두 자리
+const QUIZ_LV = ['★ 쉬움', '★★ 보통'];
 function makeQuiz(lv = 0){
   const add = Math.random() < 0.5;
-  if (lv >= 3){
-    if (add){ let a, b; do { a = ri(110, 899); b = ri(12, 99); } while ((a % 10) + (b % 10) < 10); return { q:`${a} + ${b}`, a:a + b }; }
-    let a, b; do { a = ri(120, 999); b = ri(12, 99); } while ((a % 10) >= (b % 10)); return { q:`${a} − ${b}`, a:a - b };
-  }
-  if (lv === 2){ const a = ri(12, 39), b = ri(2, 6); return { q:`${a} × ${b}`, a:a * b }; }
-  if (lv === 1){
+  if (lv >= 1){
     if (add){ let a, b; do { a = ri(15, 79); b = ri(15, 89 - a < 15 ? 15 : 89 - a); } while ((a % 10) + (b % 10) < 10 || a + b > 99); return { q:`${a} + ${b}`, a:a + b }; }
     let a, b; do { a = ri(31, 99); b = ri(12, a - 10); } while ((a % 10) >= (b % 10)); return { q:`${a} − ${b}`, a:a - b };
   }
   if (add){ let a, b; do { a = ri(11, 78); b = ri(11, 88 - a < 11 ? 11 : 88 - a); } while ((a % 10) + (b % 10) >= 10 || a + b > 99); return { q:`${a} + ${b}`, a:a + b }; }
   let a, b; do { a = ri(25, 99); b = ri(11, a - 11); } while ((a % 10) < (b % 10)); return { q:`${a} − ${b}`, a:a - b };
 }
+// 제한 시간: 첫 문제 10초, 부활할 때마다 1초씩 줄어 최소 3초
+const quizSec = () => Math.max(3, 10 - revives);
 function gameOver(type){
   if (state !== 'play') return;
   state = 'quiz'; shake = 0.4; SFX.crash(); musicStop(); buzz(200); combo = 0; comboT = 0;
   burst(P.x, P.y + 1, 0, [0xffffff, 0xffd23f, 0xff7a3d], 16);
-  const lv = Math.min(3, revives);
+  const lv = Math.min(1, revives);
   quiz = Object.assign(makeQuiz(lv), { type, input:'', done:false });
   touches.clear(); suppressClick = 0;   // 부딪힐 때 화면에 대고 있던 손가락이 키패드 입력을 막지 않게
   $('qText').textContent = quiz.q + ' = ?';
-  $('qLv').textContent = `${revives + 1}번째 문제 · ${QUIZ_LV[lv]}`;
+  $('qLv').textContent = `${revives + 1}번째 문제 · ${QUIZ_LV[lv]}`; $('qSecTxt').textContent = quizSec() + '초 안에'; $('qTimeTxt').textContent = quizSec() + '초';
   $('qAns').textContent = ''; $('qAns').className = 'qans'; $('qMsg').textContent = '';
   setTimeout(() => { if (state === 'quiz' && quiz && !quiz.done){ showOnly('quizOv'); $('pauseBtn').hidden = true; quizTimerStart(); } }, 650);
 }
-// 5초 제한: 시간 안에 답을 못 하면 게임 끝
-const QUIZ_SEC = 5;
+// 제한 시간 안에 답을 못 하면 게임 끝
 let quizTimer = null;
 function quizTimerStart(){
-  const end = performance.now() + QUIZ_SEC*1000, bar = $('qTimeBar'), txt = $('qTimeTxt');
+  const QUIZ_SEC = quizSec(), end = performance.now() + QUIZ_SEC*1000, bar = $('qTimeBar'), txt = $('qTimeTxt');
   clearInterval(quizTimer);
   const tick = () => {
     if (!quiz || quiz.done){ clearInterval(quizTimer); return; }
@@ -1986,17 +2062,21 @@ let suppressClick = 0;
 wrap.style.touchAction = 'none';
 wrap.addEventListener('pointerdown', e => {
   if (state !== 'play') return;
-  touches.set(e.pointerId, { x:e.clientX, y:e.clientY, fired:false });
+  touches.set(e.pointerId, { x:e.clientX, y:e.clientY, fired:false, h:false, v:false });
 });
 addEventListener('pointermove', e => {
   const t = touches.get(e.pointerId);
   if (!t || state !== 'play') return;
   const dx = e.clientX - t.x, dy = e.clientY - t.y;
-  if (Math.hypot(dx, dy) < (t.fired ? swipeDist()*2.5 : swipeDist())) return;
+  if (Math.hypot(dx, dy) < swipeDist()) return;
   let dir;
   if (dy < 0 && -dy >= Math.abs(dx) * CFG.upBias) dir = 'up';
   else if (Math.abs(dx) > Math.abs(dy)) dir = dx > 0 ? 'right' : 'left';
   else dir = dy > 0 ? 'down' : 'up';
+  // 한 번 밀 때 좌우 이동은 딱 한 칸 (길게 밀어도 두 칸 가지 않음). 두 칸은 두 번 밀기
+  const cat = dir === 'left' || dir === 'right' ? 'h' : 'v';
+  if (t[cat]) return;
+  t[cat] = true;
   act(dir);
   t.x = e.clientX; t.y = e.clientY; t.fired = true;
 });
@@ -2090,6 +2170,7 @@ document.querySelectorAll('.musicT').forEach(btn => btn.addEventListener('click'
   if (musicOn && state === 'play') musicStart(false); else musicStop();
 }));
 document.querySelectorAll('.sfxT').forEach(btn => btn.addEventListener('click', () => { muted = !muted; audioOn(); muteLabel(); try { localStorage.setItem('tr_mute', muted ? '1' : '0'); } catch(e){} }));
+document.querySelectorAll('.gfxT').forEach(btn => btn.addEventListener('click', () => { GFX = GFX === 'high' ? 'mid' : 'high'; gfxUser = true; try { localStorage.setItem('tr_gfx', GFX); } catch(e){} applyGfx(); }));
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); });
 
 /* ================= 업데이트 ================= */
@@ -2097,7 +2178,8 @@ function update(dt){
   time += dt;
   const playing = state === 'play';
   if (playing){
-    speed += (speedAt(dist)*rideMult() - speed) * Math.min(1, dt);
+    const tgtSpd = speedAt(dist)*rideMult()*(rocketT > 0 ? CFG.rocketBoost : 1);
+    speed += (tgtSpd - speed) * Math.min(1, dt*(rocketT > 0 ? 3.5 : 1));
     dist += speed*dt;
     if (magnet > 0) magnet -= dt;
     // 포털 등장 → 통과하면 다음 시대
@@ -2229,7 +2311,10 @@ function update(dt){
 
   // 카메라 · 조명
   camera.position.x += (P.x*0.45 - camera.position.x) * Math.min(1, 5*dt);
-  const fov = (camera.aspect < 1 ? 75 : 62) + (speed - CFG.startSpeed)*0.35;
+  rk += ((rocketT > 0 ? 1 : 0) - rk) * Math.min(1, dt*(rocketT > 0 ? 5 : 1.6));
+  boostKick = Math.max(0, boostKick - dt*1.8);
+  const fov = (camera.aspect < 1 ? 75 : 62) + (speed - CFG.startSpeed)*0.35 + rk*14 + boostKick*10;
+  camera.position.z = 6.2 + rk*0.9;
   if (Math.abs(camera.fov - fov) > 0.01){ camera.fov = fov; camera.updateProjectionMatrix(); }
   if (shake > 0){ shake -= dt; camera.position.y = 3.6 + (Math.random() - 0.5)*shake; } else camera.position.y = 3.6;
   sun.position.set(P.x*0.5 + 6, 14, 6); sun.target.position.set(P.x*0.5, 0, -8);
@@ -2245,15 +2330,30 @@ function update(dt){
   }
 }
 
-let last = performance.now();
+let last = performance.now(); const perf = { t:0, n:0 };
 function loop(now){
   let dt = Math.min(0.25, (now - last)/1000); last = now;
+  const fdt = dt;
   if (state !== 'pause'){ while (dt > 0){ const s = Math.min(dt, 1/60); update(s); dt -= s; } }
-  renderer.render(scene, camera);
+  if (useFx()){
+    fxPass.uniforms.uBlur.value = Math.max(rk*0.85, boostKick);
+    if (rk > 0.01 || boostKick > 0){ fxV.set(P.x, P.y + 0.9, 0).project(camera); fxPass.uniforms.uC.value.set(fxV.x*0.5 + 0.5, fxV.y*0.5 + 0.5); }
+    fxPass.uniforms.uWarm.value = Math.max(rk, boostKick);
+    fxPass.uniforms.uVig.value = 0.28 + rk*0.3;
+    composer.render();
+  } else renderer.render(scene, camera);
+  drawSpeedFx(state === 'pause' ? 0 : fdt);
+  // 기기가 버거우면(초당 40프레임 미만) 처음 한 번 자동으로 '보통'으로
+  if (!gfxUser && GFX === 'high' && state === 'play'){
+    perf.t += fdt; perf.n++;
+    if (perf.t > 4){ if (perf.n/perf.t < 40){ GFX = 'mid'; applyGfx(); popup('그래픽을 보통으로 바꿨어요', '#ffffff'); } perf.t = 0; perf.n = 0; gfxUser = true; }
+  }
   requestAnimationFrame(loop);
 }
 
-reset(); resize(); restore(); muteLabel(); refreshWallet();
+reset(); applyGfx(); restore(); muteLabel(); refreshWallet();
+// 텍스처 선명하게 (멀리서 비스듬히 봐도 덜 뭉개지게)
+scene.traverse(o => { const m = o.material; if (m && m.map){ m.map.anisotropy = MAX_ANISO; m.map.needsUpdate = true; } });
 $('heroImg').src = FR.v.image.toDataURL();
 $('best').textContent = '최고 ' + best;
 requestAnimationFrame(loop);
