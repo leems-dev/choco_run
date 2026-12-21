@@ -1442,7 +1442,7 @@ $('startBtn').addEventListener('click', start);
 /* ================= 랭킹 =================
    RANK_ONLINE에 Firebase(Firestore) 프로젝트 값을 넣으면 모두가 함께 보는 온라인 랭킹,
    비어 있으면 이 기기(브라우저)에만 저장되는 랭킹으로 동작한다. */
-const RANK_ONLINE = { projectId:'', apiKey:'' };
+const RANK_ONLINE = { projectId:'seeun-run', apiKey:'AIzaSyB94bnpyuertnDiu474dtDJzgCOP6WD5TE' };   // Firebase 웹 키는 공개용 값. 보안은 Firestore 규칙이 담당
 const RANK_MAX = 20;
 const rankOnline = () => !!(RANK_ONLINE.projectId && RANK_ONLINE.apiKey);
 let lastRun = null, rankNameSaved = '', rankMine = null;
