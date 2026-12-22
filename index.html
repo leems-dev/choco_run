@@ -2603,6 +2603,8 @@ $('startBtn').addEventListener('click', start);
    비어 있으면 이 기기(브라우저)에만 저장되는 랭킹으로 동작한다. */
 const RANK_ONLINE = { projectId:'seeun-run', apiKey:'AIzaSyB94bnpyuertnDiu474dtDJzgCOP6WD5TE' };   // Firebase 웹 키는 공개용 값. 보안은 Firestore 규칙이 담당
 const RANK_MAX = 20;
+const RANK_SINCE = '2026-12-22T00:02:55Z';   // 랭킹 초기화 시각: 이 시각 이후 기록만 보여요
+try { if (localStorage.getItem('tr_rank_reset') !== RANK_SINCE){ localStorage.removeItem('tr_rank'); localStorage.setItem('tr_rank_reset', RANK_SINCE); } } catch(e){}
 const rankOnline = () => !!(RANK_ONLINE.projectId && RANK_ONLINE.apiKey);
 let lastRun = null, rankNameSaved = '', rankMine = null;
 try { rankNameSaved = localStorage.getItem('tr_name') || ''; } catch(e){}
@@ -2615,10 +2617,11 @@ async function rankFetch(){
   const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 8000);
   try {
     const r = await fetch(`${FS()}:runQuery?key=${encodeURIComponent(RANK_ONLINE.apiKey)}`, { method:'POST', signal:ctl.signal, headers:{ 'Content-Type':'application/json' },
-      body: JSON.stringify({ structuredQuery:{ from:[{ collectionId:'scores' }], orderBy:[{ field:{ fieldPath:'score' }, direction:'DESCENDING' }], limit:RANK_MAX } }) });
+      body: JSON.stringify({ structuredQuery:{ from:[{ collectionId:'scores' }], orderBy:[{ field:{ fieldPath:'score' }, direction:'DESCENDING' }], limit:300 } }) });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const rows = await r.json();
-    return rows.filter(x => x.document).map(x => { const f = x.document.fields || {};
+    const since = Date.parse(RANK_SINCE);
+    return rows.filter(x => x.document && Date.parse((x.document.fields.at || {}).timestampValue || 0) >= since).slice(0, RANK_MAX).map(x => { const f = x.document.fields || {};
       return { id:x.document.name, name:cleanName(f.name && f.name.stringValue) || '익명', score:+(f.score && f.score.integerValue) || 0, boss:+(f.boss && f.boss.integerValue) || 0 }; });
   } finally { clearTimeout(tm); }
 }
