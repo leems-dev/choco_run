@@ -54,6 +54,14 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 .corner{position:absolute;bottom:14px;display:flex;gap:8px}
 .corner button{font-size:15px;min-height:44px;padding:8px 14px;background:rgba(255,255,255,.18);color:#fff;box-shadow:none}
 .note{font-size:13px;opacity:.7}
+.skill{--p:0%;position:absolute;bottom:max(18px,env(safe-area-inset-bottom));width:84px;height:84px;min-height:0;padding:0;border-radius:50%;box-shadow:none;color:#fff;background:radial-gradient(circle,#2b1d5c 0 58%,transparent 59%),conic-gradient(#ffd23f var(--p),rgba(20,13,46,.6) 0);opacity:.8;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.skill img{position:absolute;left:18px;top:9px;width:48px;height:48px;pointer-events:none}
+.skill span{position:absolute;left:0;right:0;bottom:11px;font-size:15px;line-height:1;text-shadow:0 1px 3px #000,0 0 3px #000;pointer-events:none}
+.skill.ready{opacity:1;animation:skill .8s ease-in-out infinite alternate}
+#ultBtn{right:14px}#wpBtn{left:14px}
+.wpImg{width:48px;height:48px;align-self:center}
+@keyframes skill{to{transform:scale(1.1);filter:brightness(1.2)}}
+@media(prefers-reduced-motion:reduce){.skill.ready{animation:none}}
 .pauseTop{position:absolute;top:10px;left:50%;transform:translateX(-50%);min-width:48px;min-height:44px;padding:6px 14px;font-size:18px;background:rgba(0,0,0,.28);color:#fff;box-shadow:none}
 .pauseTop:active{transform:translateX(-50%) translateY(2px);box-shadow:none}
 .tip{background:rgba(255,210,63,.16);border:2px solid var(--acc);border-radius:14px;padding:8px 16px;font-size:17px;max-width:30em}
@@ -101,10 +109,10 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 #shopOv .shopItem .perk{font-size:13px}
 #shopOv .shopBox{padding:4px 4px 12px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #shopOv .shopBox h3{margin:0 2px 8px;font-size:16px}
-.shopTabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.shopTabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .shopTabs button{font-size:15px;min-height:44px;padding:4px 2px;border-radius:12px;background:#3b2c7c;color:#fff;box-shadow:none;white-space:nowrap}
 .shopTabs button.on{background:var(--acc);color:#3a1d00}
-@media(max-width:420px){#shopOv .shopPrev button{font-size:14px;padding:6px 11px}#shopOv .shopPrev .row{gap:6px}#shopOv .shopPrev p{font-size:13px;margin-bottom:6px}.shopTabs{grid-template-columns:repeat(3,minmax(0,1fr))}.shopTabs button{min-height:40px}#shopOv #prevCv{width:82px;height:111px}#shopOv .shopGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){#shopOv .shopPrev button{font-size:14px;padding:6px 11px}#shopOv .shopPrev .row{gap:6px}#shopOv .shopPrev p{font-size:13px;margin-bottom:6px}.shopTabs{grid-template-columns:repeat(4,minmax(0,1fr))}.shopTabs button{min-height:40px}#shopOv #prevCv{width:82px;height:111px}#shopOv .shopGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-height:520px) and (min-width:560px){#shopOv:not([hidden]){grid-template-columns:220px minmax(0,640px);grid-template-rows:auto auto minmax(0,1fr);gap:8px 12px;padding:8px 12px}.shopHead{grid-column:1/-1}#shopOv .shopPrev{grid-row:2/4;flex-direction:column;justify-content:center;text-align:center;gap:4px;overflow:auto}#shopOv .shopPrev .row{justify-content:center}#shopOv #prevCv{width:82px;height:111px}}
 .shopBox h3{margin:10px 4px 6px;font-weight:400;color:var(--acc);font-size:18px}
 .shopGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
@@ -183,6 +191,8 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
   <div id="banner"><b id="bannerT"></b><span id="bannerS"></span></div>
   <canvas id="speedFx"></canvas>
   <div id="flash"></div>
+  <button id="wpBtn" class="skill" tabindex="-1" hidden aria-label="무기 발사"><img id="wpIco" alt=""><span id="wpTxt"></span></button>
+  <button id="ultBtn" class="skill" tabindex="-1" hidden aria-label="대왕 초콜릿 궁극기"><img id="ultIco" alt=""><span id="ultTxt"></span></button>
   <button id="pauseBtn" class="pauseTop" hidden aria-label="일시정지">Ⅱ</button>
 
   <div class="ov" id="startOv">
@@ -197,6 +207,8 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
       <b>↓  /  아래 스와이프</b><span>슬라이드</span>
       <b>산수 문</b><span>정답 숫자가 적힌 문으로 지나가면 보상!</span>
       <b>🛡️ 🚀 ×2</b><span>파워업: 방패 · 로켓 · 점수 2배</span>
+      <b>대왕 초콜릿 (E)</b><span>초콜릿 60개를 먹으면 궁극기! 장애물 싹쓸이</span>
+      <b>무기 (F)</b><span>상점에서 사면 먹깨비와 싸울 때 발사!</span>
       <b>탈것</b><span>상점에서 사서 타면 더 빨리 달려요 (거리 점수도 쑥쑥)</span>
       <b>3 · 6 · 9장 끝</b><span>보스 먹깨비 등장! 초코 폭탄을 주워 맞히기</span>
     </div>
@@ -683,20 +695,30 @@ function release(i){
 const OUT = '#2b1d5c';
 /* 세은 꾸미기: 유니폼 색 · 머리 장식 (상점에서 바꿈) */
 const JERSEYS = { blue:['#1c4fc9','#163f9e','#d7263d'], red:['#d62839','#a51d2c','#1f2552'], pink:['#ff6fae','#d94f8c','#7b2cbf'], green:['#25a55f','#1b7d48','#ffd23f'], purple:['#7b4fd6','#5c38a8','#ffd23f'], gold:['#f2b705','#c48f00','#d7263d'] , mint:['#2ec4b6','#1f9488','#ff6fae'], choco:['#7a4a2a','#5a341c','#ffd23f'] };
-let COS = { jersey:'blue', acc:'ribbon', ride:'none', shoe:'basic', dog:'bandana', owned:['jersey:blue', 'acc:ribbon', 'ride:none', 'shoe:basic', 'dog:bandana'] }, UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0 };
+let COS = { jersey:'blue', acc:'ribbon', ride:'none', shoe:'basic', dog:'bandana', weapon:'none', owned:['weapon:none', 'jersey:blue', 'acc:ribbon', 'ride:none', 'shoe:basic', 'dog:bandana'] }, UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0 };
 try {
-  const c = JSON.parse(localStorage.getItem('tr_cos') || 'null'); if (c && JERSEYS[c.jersey] && Array.isArray(c.owned)){ COS = Object.assign(COS, c); ['jersey:blue', 'acc:ribbon', 'ride:none', 'shoe:basic', 'dog:bandana'].forEach(k => { if (!COS.owned.includes(k)) COS.owned.push(k); }); if (!COS.shoe) COS.shoe = 'basic'; if (!COS.dog) COS.dog = 'bandana'; }
+  const c = JSON.parse(localStorage.getItem('tr_cos') || 'null'); if (c && JERSEYS[c.jersey] && Array.isArray(c.owned)){ COS = Object.assign(COS, c); ['weapon:none', 'jersey:blue', 'acc:ribbon', 'ride:none', 'shoe:basic', 'dog:bandana'].forEach(k => { if (!COS.owned.includes(k)) COS.owned.push(k); }); if (!COS.shoe) COS.shoe = 'basic'; if (!COS.dog) COS.dog = 'bandana'; }
   const u = JSON.parse(localStorage.getItem('tr_up') || 'null'); if (u) ['magnet','shield','rocket','podo','quiz'].forEach(k => UP[k] = Math.max(0, Math.min(2, u[k]|0)));
 } catch(e){}
 const magnetDur = () => CFG.magnetTime + 2*UP.magnet;
 // 아이템 특수 효과 (머리 장식 · 신발)
 const PERK = {
-  'acc:ribbon':'', 'acc:star':'초콜릿 줍는 범위가 넓어져요', 'acc:cat':'아슬아슬·나이스 보너스 2배', 'acc:flower':'부활 문제 시간 +3초',
+  'acc:ribbon':'', 'acc:star':'초콜릿 줍는 범위가 넓어져요', 'acc:cat':'아슬아슬·나이스 보너스 2배', 'acc:flower':'부활 문제 시간 +3초 (부활할수록 1초씩 줄어요)',
   'acc:puppy':'포도가 한 번 더 깨물어요', 'acc:crown':'판이 끝날 때 받는 초콜릿 +30%', 'acc:helmet':'출발할 때 방패를 쓰고 시작',
   'acc:clock':'엔딩 보상! 줍는 범위 넓게 + 판 끝 초콜릿 +30%',
   'dog:bandana':'', 'dog:cape':'포도가 초콜릿을 더 자주 물어와요', 'dog:hat':'포도가 물어오는 초콜릿 2배', 'dog:glasses':'뼈다귀 없이도 가끔 먹깨비를 깨물어요', 'dog:wings':'포도가 먹깨비에게 더 빨리 날아가요',
   'shoe:basic':'', 'shoe:spring':'점프가 15% 더 높아요', 'shoe:feather':'공중에서 천천히 내려와요', 'shoe:magnet':'옆 레인 초콜릿도 끌어와요',
 };
+// 보스 전용 무기: 피해 × 발 수 · 다시 쏘기까지(초)
+const WEAPONS = {
+  sling:   { name:'초코볼 새총',     price:300,  dmg:1, shots:1, cd:3,   dur:0.5,  size:0.6 },
+  hammer:  { name:'뿅망치',          price:500,  dmg:2, shots:1, cd:4.5, dur:0.75, size:1.5 },
+  bazooka: { name:'초코 바주카포',   price:800,  dmg:3, shots:1, cd:6,   dur:0.55, size:0.9 },
+  firework:{ name:'폭죽 로켓',       price:1200, dmg:1, shots:5, cd:8,   dur:0.8,  size:0.7 },
+  laser:   { name:'무지개 레이저',   price:1600, dmg:1, shots:6, cd:8,   dur:0,    size:0 },
+  donut:   { name:'대왕 도넛 대포',  price:2200, dmg:8, shots:1, cd:9,   dur:0.8,  size:1.3 },
+};
+Object.keys(WEAPONS).forEach(k => { const w = WEAPONS[k]; PERK['weapon:' + k] = `피해 ${w.dmg*w.shots}${w.shots > 1 ? ` (${w.shots}연타)` : ''} · ${w.cd}초마다 발사`; });
 const has = (key, id) => COS[key] === id || (key === 'acc' && COS.acc === 'clock' && (id === 'star' || id === 'crown'));
 const SHOES = { basic:['#ffffff', null], spring:['#ffe066', 'spring'], feather:['#bfe9ff', 'wing'], magnet:['#7a4a2a', 'magnet'] };
 function drawAcc(g, kind){
@@ -1467,8 +1489,8 @@ function spawnPortal(z){
 }
 function startBoss(){
   bossAct = null; rage = false; specialCD = bossNo === 0 ? 14 : 10; laneStrip.visible = false; boss.material.color.setHex(0xffffff);
-  mode = 'boss'; bossMax = bossNo === 0 ? 24 : Math.min(30, 26 + bossNo); bossHP = bossMax;
-  bossAtk = 2.4; bombDone = false; bossPose = 'idle'; bossPoseT = 0;
+  mode = 'boss'; bossMax = bossNo === 0 ? 30 : Math.min(40, 34 + bossNo*2); bossHP = bossMax;
+  bossAtk = 2.4; bombDone = false; wpCD = 1.5; bossPose = 'idle'; bossPoseT = 0;
   boss.visible = true; boss.material.rotation = 0; boss.scale.set(BOSS_W, BOSS_H, 1);
   boss.position.set(0, 0, -95);
   $('bossHud').hidden = false; updateBossHud();
@@ -1497,9 +1519,9 @@ function spawnBomb(){
   b.position.set(CFG.lanes[Math.random()*3|0], 4, CFG.bossZ + 1.5);
   Object.assign(b.userData, { by:0.95, vy:0, falling:true });
 }
-function bossHit(){
+function bossHit(n = 1){
   if (mode !== 'boss') return;
-  bossHP--; buzz(60); bossPose = 'hurt'; bossPoseT = 0.6; shake = 0.2; SFX.hit(); fxSpark(boss.position.x, BOSS_H*0.5, boss.position.z + 1, [0xffd23f, 0xff7a3d, 0xffffff], 24, 9, 2.2, 0.8); fxRing(boss.position.x, BOSS_H*0.5, boss.position.z + 1, 0xffd23f, 4);
+  bossHP = Math.max(0, bossHP - n); buzz(60); bossPose = 'hurt'; bossPoseT = 0.6; shake = 0.2; SFX.hit(); fxSpark(boss.position.x, BOSS_H*0.5, boss.position.z + 1, [0xffd23f, 0xff7a3d, 0xffffff], 24, 9, 2.2, 0.8); fxRing(boss.position.x, BOSS_H*0.5, boss.position.z + 1, 0xffd23f, 4);
   burst(boss.position.x, boss.position.y + BOSS_H*0.55, boss.position.z, [0x6b3a1f, 0xffd23f, 0xffffff], 22);
   updateBossHud();
   if (bossHP <= 0) bossDefeated();
@@ -1599,7 +1621,7 @@ const addBonus = n => { const v = n * (dblT > 0 ? 2 : 1); bonus += v; return v; 
 function onChoc(o, gold){
   if (gold){ golds++; magnet = magnetDur(); SFX.gold(); burst(o.position.x, o.position.y, 0, [0xffd23f, 0xfff1b0, 0xffffff], 18); fxSpark(o.position.x, o.position.y, 0.2, [0xffd23f, 0xffe7a0, 0xffb347], 10, 5, 0.6); fxRing(o.position.x, o.position.y, 0.3, 0xb8860b, 1.2); if (dblT > 0) bonus += 50; }
   else { chocs++; SFX.choc(); burst(o.position.x, o.position.y, 0, [0x6b3a1f, 0xd7263d, 0xffd23f], 6); fxSpark(o.position.x, o.position.y, 0.2, [0xffd23f, 0xff8fb1, 0xffb347], 4, 3.5, 0.4); fxRing(o.position.x, o.position.y, 0.3, 0x8a5a20, 0.8); if (dblT > 0) bonus += 10; }
-  RUN.chocs += gold ? 5 : 1;
+  RUN.chocs += gold ? 5 : 1; ultAdd(gold ? 5 : 1);
   combo = comboT > 0 ? combo + 1 : 1; comboT = 1.6;
   if (combo > RUN.maxCombo) RUN.maxCombo = combo;
   if (combo % 10 === 0){ const v = addBonus(combo*5); popup(`콤보 ×${combo}! +${v}`, '#ffd23f', true); tone(660, 1320, 0.18, 'square', 0.05); }
@@ -1736,7 +1758,7 @@ function passGate(u){
   u.done = true; curGate = null;
   const lane = CFG.lanes.reduce((b, x, i) => Math.abs(x - P.x) < Math.abs(CFG.lanes[b] - P.x) ? i : b, 0);
   if (lane === u.correct){
-    RUN.gates++; chocs += 10; buzz(30); tintFlash('#7cd957'); SFX.gold();
+    RUN.gates++; chocs += 10; ultAdd(10); buzz(30); tintFlash('#7cd957'); SFX.gold();
     popup(`정답! 초콜릿 +10 · +${addBonus(100)}점`, '#7cd957', true);
     burst(P.x, P.y + 1.5, -1, [0x7cd957, 0xffd23f, 0xffffff], 22);
   } else {
@@ -1837,14 +1859,15 @@ const SHOP = {
   jersey:[ ['blue','파란 유니폼',0], ['red','빨간 유니폼',150], ['pink','분홍 유니폼',200], ['green','초록 유니폼',200], ['purple','보라 유니폼',250], ['mint','민트 유니폼',250], ['choco','초코 유니폼',300], ['gold','황금 유니폼',400] ],
   acc:[ ['ribbon','빨간 리본',0], ['star','별 머리핀',150], ['cat','고양이 귀',250], ['flower','꽃 화관',300], ['puppy','강아지 귀',350], ['crown','왕관',400], ['helmet','안전모',450], ['clock','시계탑 왕관',-1] ],
   dog:[ ['bandana','포도 반다나',0], ['glasses','멋쟁이 선글라스',200], ['hat','생일 고깔모자',250], ['cape','슈퍼 망토',300], ['wings','천사 날개',500] ],
+  weapon:[ ['none','무기 없음',0] ].concat(Object.keys(WEAPONS).map(k => [k, WEAPONS[k].name, WEAPONS[k].price])),
   shoe:[ ['basic','기본 운동화',0], ['spring','스프링 신발',250], ['feather','깃털 신발',400], ['magnet','초코 자석 신발',600] ],
   ride:Object.keys(RIDES).map(k => [k, RIDES[k].name, RIDES[k].price]),
-  up:[ ['magnet','자석 시간 +2초'], ['shield','방패 시간 +5초'], ['rocket','로켓 시간 +1.5초'], ['podo','포도 깨물기 +1번'], ['quiz','부활 문제 시간 +2초'] ],
+  up:[ ['magnet','자석 시간 +2초'], ['shield','방패 시간 +5초'], ['rocket','로켓 시간 +1.5초'], ['podo','포도 깨물기 +1번'], ['quiz','부활 문제 시간 +2초 (부활할수록 줄어요)'] ],
 };
 const UP_PRICE = [200, 400];
 function walletText(){ return `🍫 내 초콜릿 ${wallet.toLocaleString()}개`; }
 let PREV = null, SEL = null;   // 미리보기 중인 꾸미기 · 고른 아이템
-const SHOP_KEYS = [['ride', '탈것 (타면 더 빨라져요)'], ['shoe', '신발 (특별한 힘이 있어요)'], ['acc', '머리 장식 (특별한 힘이 있어요)'], ['dog', '포도 옷 (포도에게 특별한 힘이 생겨요)'], ['jersey', '유니폼 색 (모양만 바뀌어요)']];
+const SHOP_KEYS = [['weapon', '무기 (먹깨비와 싸울 때 발사 버튼이 나와요)'], ['ride', '탈것 (타면 더 빨라져요)'], ['shoe', '신발 (특별한 힘이 있어요)'], ['acc', '머리 장식 (특별한 힘이 있어요)'], ['dog', '포도 옷 (포도에게 특별한 힘이 생겨요)'], ['jersey', '유니폼 색 (모양만 바뀌어요)']];
 function shopInfo(key, id){ const it = SHOP[key].find(x => x[0] === id); return { name:it[1], price:it[2], owned:COS.owned.includes(key + ':' + id), on:COS[key] === id, spd:key === 'ride' ? RIDES[id].spd : 0, perk:PERK[key + ':' + id] || '' }; }
 function drawPreview(){
   const c = $('prevCv'), g = c.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 200, 270);
@@ -1857,6 +1880,7 @@ function drawPreview(){
   if (PREV.ride !== 'none'){ const R = RIDES[PREV.ride]; g.drawImage(getRideTex(PREV.ride).image, 0, 178, 200, 90); g.drawImage(tc, 20, 178 + R.top - 4 - 200, 160, 200); }
   else g.drawImage(tc, 20, 62, 160, 200);
   { const kd = COS.dog; COS.dog = PREV.dog; const [dc, dg] = canvas(200, 170); drawPoodle(dg, 'run0'); COS.dog = kd; g.drawImage(dc, 112, 176, 110, 94); }
+  if (PREV.weapon !== 'none') g.drawImage(getWeaponTex(PREV.weapon).image, 0, 160, 92, 92);
   // 설명 · 버튼
   const btn = $('prevBtn');
   if (!SEL){ $('prevName').textContent = '지금 세은이와 포도 모습'; $('prevInfo').textContent = '아이템을 누르면 입어 본 모습을 미리 볼 수 있어요.'; btn.hidden = true; return; }
@@ -1867,8 +1891,8 @@ function drawPreview(){
   btn.textContent = I.on ? '착용 중' : I.owned ? '착용하기' : I.price < 0 ? '🔒 시계탑을 고치면 받아요' : `🍫 ${I.price} 사고 착용`;
   btn.disabled = I.on || (!I.owned && (I.price < 0 || wallet < I.price));
 }
-const SHOP_TABS = [['ride', '탈것'], ['shoe', '신발'], ['acc', '머리'], ['dog', '포도 옷'], ['jersey', '유니폼'], ['up', '강화']];
-let shopTab = 'ride';
+const SHOP_TABS = [['weapon', '무기'], ['ride', '탈것'], ['shoe', '신발'], ['acc', '머리'], ['dog', '포도 옷'], ['jersey', '유니폼'], ['up', '강화']];
+let shopTab = 'weapon';
 SHOP_TABS.forEach(([key, name]) => {
   const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.dataset.tab = key;
   b.addEventListener('click', () => { shopTab = key; renderShop(); $('shopList').scrollTop = 0; }); $('shopTabs').append(b);
@@ -1888,6 +1912,7 @@ function renderShop(){
       const sp = document.createElement('span'); sp.textContent = (I.on ? '착용 중' : I.owned ? '보유 중' : I.price < 0 ? '🔒 시계탑 엔딩 보상' : `🍫 ${I.price}`) + (I.spd ? ` · 속도 +${Math.round(I.spd*100)}%` : '');
       if (I.perk){ const pk = document.createElement('i'); pk.className = 'perk'; pk.textContent = '✨ ' + I.perk; it.append(a, sp, pk); }
       if (!I.perk) it.append(a, sp);
+      if (key === 'weapon' && id !== 'none'){ const im = document.createElement('img'); im.className = 'wpImg'; im.alt = ''; im.src = getWeaponTex(id).image.toDataURL(); it.prepend(im); }
       it.addEventListener('click', () => { PREV[key] = id; SEL = { key, id }; drawPreview(); renderShop(); });
       grid.append(it);
     });
@@ -1907,11 +1932,11 @@ $('prevBtn').addEventListener('click', () => {
   if (!SEL) return;
   const { key, id } = SEL, I = shopInfo(key, id);
   if (!I.owned){ if (I.price < 0 || wallet < I.price) return; wallet -= I.price; COS.owned.push(key + ':' + id); saveWallet(); SFX.gold(); popup(`${I.name} 구매!`, '#ffd23f', true); }
-  COS[key] = id; saveCos(); if (key === 'ride') setRide(); else if (key === 'dog') rebuildPodo(); else rebuildFrames();
+  COS[key] = id; saveCos(); if (key === 'ride') setRide(); else if (key === 'dog') rebuildPodo(); else if (key === 'weapon') setWeapon(); else rebuildFrames();
   renderShop(); drawPreview();
 });
-$('prevReset').addEventListener('click', () => { PREV = { jersey:COS.jersey, acc:COS.acc, ride:COS.ride, shoe:COS.shoe, dog:COS.dog }; SEL = null; renderShop(); drawPreview(); });
-function openShop(){ PREV = { jersey:COS.jersey, acc:COS.acc, ride:COS.ride, shoe:COS.shoe, dog:COS.dog }; SEL = null; shopTab = 'ride'; showOnly('shopOv'); renderShop(); drawPreview(); $('shopList').scrollTop = 0; }
+$('prevReset').addEventListener('click', () => { PREV = { jersey:COS.jersey, acc:COS.acc, ride:COS.ride, shoe:COS.shoe, dog:COS.dog, weapon:COS.weapon }; SEL = null; renderShop(); drawPreview(); });
+function openShop(){ PREV = { jersey:COS.jersey, acc:COS.acc, ride:COS.ride, shoe:COS.shoe, dog:COS.dog, weapon:COS.weapon }; SEL = null; shopTab = 'weapon'; showOnly('shopOv'); renderShop(); drawPreview(); $('shopList').scrollTop = 0; }
 
 const MISSIONS = [
   { id:'choc150', t:'초콜릿 150개 모으기', k:'chocs', n:150, r:50, sum:true },
@@ -2333,7 +2358,7 @@ function podoUpdate(dt, move, playing){
     dog.x = dog.sx + (dogSideX() - dog.sx)*k; dog.z = dog.sz + (0.4 - dog.sz)*k; dog.y = Math.abs(Math.sin(dog.t*14))*0.35;
     if (k >= 1){
       dog.st = 'follow'; dog.t = 0;
-      if (dog.got > 0 && state === 'play'){ chocs += dog.got; RUN.chocs += dog.got; SFX.choc(); popup(`포도가 초콜릿 ${dog.got}개 물어왔어요! 🐾`, '#ffd23f'); sayOn(podoSay, '멍멍! 초콜릿 가져왔어!'); }
+      if (dog.got > 0 && state === 'play'){ chocs += dog.got; RUN.chocs += dog.got; ultAdd(dog.got); SFX.choc(); popup(`포도가 초콜릿 ${dog.got}개 물어왔어요! 🐾`, '#ffd23f'); sayOn(podoSay, '멍멍! 초콜릿 가져왔어!'); }
       dog.got = 0;
     }
   } else if (dog.st === 'dash'){
@@ -2376,10 +2401,154 @@ function resetPodo(){
   dog.st = 'off'; dog.queue = 0; podo.visible = podoTag.visible = false; seeunSay.visible = podoSay.visible = false; boneOut = false; podoSeen = 0; ['sayL', 'sayR'].forEach(id => $(id).classList.remove('on'));
 }
 
+/* ================= 대왕 초콜릿 궁극기 · 보스 전용 무기 ================= */
+const ULT_NEED = 60, ULT_DMG = 6;   // 초콜릿 60개를 먹으면 한 번 사용 · 먹깨비 피해
+let ultN = 0, ultReady = false, ultFall = null, wpCD = 0;
+function ultAdd(n){
+  ultN = Math.min(ULT_NEED, ultN + n);
+  if (ultN >= ULT_NEED && !ultReady){ ultReady = true; popup('궁극기 준비 완료! 대왕 초콜릿!', '#ffd23f', true); SFX.win(); buzz(60); }
+}
+// 하늘에서 떨어지는 왕관 쓴 초콜릿
+const bigChoc = (() => {
+  const g = new THREE.Group();
+  const bar = mesh(chocGeo, chocMat); bar.scale.set(9, 9, 9); bar.rotation.x = 1.1; g.add(bar);
+  const crown = new THREE.Group();
+  crown.add(mesh(new THREE.CylinderGeometry(1.1, 1, 0.5, 16), goldMat));
+  for (let i = 0; i < 5; i++){ const a = i/5*Math.PI*2; crown.add(mesh(new THREE.ConeGeometry(0.32, 0.9, 6), goldMat, Math.sin(a)*0.85, 0.6, Math.cos(a)*0.85)); }
+  crown.position.y = 2.5; g.add(crown); g.visible = false; scene.add(g); return g;
+})();
+function useUlt(){
+  if (state !== 'play' || !ultReady || ultFall) return;
+  ultN = 0; ultReady = false; invT = Math.max(invT, 2);
+  ultFall = { t:0, hit:false, z:mode === 'boss' ? Math.max(CFG.bossZ, Math.min(-10, boss.position.z)) + 2 : -11 };
+  bigChoc.visible = true; showBanner('대왕 초콜릿!!', '장애물을 전부 날려 버려요!'); tone(1200, 160, 0.55, 'sawtooth', 0.08);
+}
+function ultHit(){
+  shake = 0.9; buzz(180); SFX.crash(); SFX.gold(); tintFlash('#ffd23f');
+  let n = 0;
+  for (let i = active.length - 1; i >= 0; i--){
+    const o = active[i]; if (o.userData.kind !== 'obs') continue;
+    burst(o.position.x, 1, o.position.z, [0x6b3a1f, 0xffd23f, 0xffffff], 5); release(i); n++;
+  }
+  const z = ultFall.z;
+  fxRing(0, 0.6, z, 0xffd23f, 9); fxRing(0, 1.6, z, 0xff8f3d, 6);
+  burst(0, 1.5, z, [0x6b3a1f, 0x8a4a24, 0xffd23f], 40); fxSpark(0, 1.5, z, [0xffd23f, 0xffffff, 0xff8f3d], 30, 11, 1.4, 0.9);
+  if (n) popup(`장애물 ${n}개 와장창! +${addBonus(n*20)}`, '#ffd23f', true);
+  if (mode === 'boss'){
+    if (bossAct && bossAct.k !== 'rain'){ bossAct.k = 'back'; bossAct.left = 0; laneStrip.visible = false; } else bossAct = null;
+    popup(`먹깨비에게 -${ULT_DMG}!`, '#ff8f3d', true); bossHit(ULT_DMG);
+  }
+}
+
+/* 무기 그림 (버튼 · 상점 · 세은이 옆) 128×128 */
+function drawWeapon(g, id){
+  g.save(); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = '#2b1d5c'; g.lineWidth = 5;
+  const box = (x, y, w, h, c) => { g.fillStyle = c; g.beginPath(); g.rect(x, y, w, h); g.fill(); g.stroke(); };
+  const dot = (x, y, r, c, line = true) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); if (line) g.stroke(); };
+  if (id === 'sling'){
+    g.strokeStyle = '#2b1d5c'; g.lineWidth = 20; const y = () => { g.beginPath(); g.moveTo(64, 116); g.lineTo(64, 74); g.moveTo(34, 28); g.quadraticCurveTo(36, 72, 64, 74); g.quadraticCurveTo(92, 72, 94, 28); g.stroke(); };
+    y(); g.strokeStyle = '#c98545'; g.lineWidth = 11; y();
+    g.strokeStyle = '#ff5a6e'; g.lineWidth = 6; g.beginPath(); g.moveTo(34, 30); g.lineTo(64, 50); g.lineTo(94, 30); g.stroke(); g.strokeStyle = '#2b1d5c'; g.lineWidth = 4; dot(64, 48, 13, '#6b3a1f');
+  } else if (id === 'hammer'){
+    g.translate(64, 64); g.rotate(0.6); box(-7, -10, 14, 66, '#ffd23f'); box(-40, -48, 80, 40, '#ff4d5e'); box(-50, -52, 14, 48, '#ffd23f'); box(36, -52, 14, 48, '#ffd23f');
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(0, -28, 9, 0, 7); g.fill();
+  } else if (id === 'bazooka'){
+    g.translate(64, 64); g.rotate(-0.5); box(-14, 10, 12, 30, '#4a2a18'); box(12, 10, 10, 24, '#4a2a18'); box(-50, -16, 90, 30, '#8a4a24'); box(-28, -16, 12, 30, '#ffd23f'); box(8, -16, 12, 30, '#ffd23f');
+    g.fillStyle = '#6b3a1f'; g.beginPath(); g.moveTo(40, -16); g.lineTo(58, -27); g.lineTo(58, 25); g.lineTo(40, 14); g.closePath(); g.fill(); g.stroke(); box(-26, -30, 22, 12, '#7fb2ff');
+  } else if (id === 'firework'){
+    [[34, -0.35, '#ff5a6e'], [64, 0, '#ffd23f'], [94, 0.35, '#4fc3f7']].forEach(([x, r, c]) => { g.save(); g.translate(x, 60); g.rotate(r); g.fillStyle = '#c98545'; g.fillRect(-2.5, 24, 5, 34); box(-10, -20, 20, 46, c); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-14, -20); g.lineTo(0, -44); g.lineTo(14, -20); g.closePath(); g.fill(); g.stroke(); g.restore(); });
+  } else if (id === 'laser'){
+    g.translate(60, 64); g.rotate(-0.35); box(-38, 6, 18, 36, '#7b3fb8'); box(-46, -20, 70, 30, '#c9a2ff'); ['#ff5a6e', '#ffd23f', '#7cd957', '#4fc3f7'].forEach((c, i) => { g.fillStyle = c; g.fillRect(-36 + i*13, -14, 9, 18); }); box(24, -14, 16, 18, '#fff'); dot(48, -5, 10, '#7fe3ff');
+  } else if (id === 'donut'){
+    box(24, 84, 80, 20, '#7fb2ff'); dot(38, 106, 11, '#ffd23f'); dot(90, 106, 11, '#ffd23f'); dot(64, 50, 38, '#e2a45f'); dot(64, 48, 32, '#ff8fc0', false); dot(64, 50, 12, '#fff8ec');
+    ['#ffd23f', '#7fe3ff', '#fff', '#7cd957', '#ffd23f', '#7fe3ff', '#fff'].forEach((c, i) => { const a = i*0.9; g.fillStyle = c; g.fillRect(61 + Math.cos(a)*22, 46 + Math.sin(a)*22, 6, 6); });
+  }
+  g.restore();
+}
+const weaponTex = {}, getWeaponTex = id => weaponTex[id] || (weaponTex[id] = (() => { const [c, g] = canvas(128, 128); drawWeapon(g, id); return new THREE.CanvasTexture(c); })());
+// 날아가는 탄 그림
+const shellTex = {}, getShellTex = id => shellTex[id] || (shellTex[id] = (() => {
+  const [c, g] = canvas(64, 64); g.strokeStyle = '#2b1d5c'; g.lineWidth = 3;
+  const dot = (r, col) => { g.fillStyle = col; g.beginPath(); g.arc(32, 32, r, 0, 7); g.fill(); g.stroke(); };
+  if (id === 'hammer') { g.scale(0.5, 0.5); drawWeapon(g, 'hammer'); }
+  else if (id === 'donut'){ dot(28, '#e2a45f'); g.fillStyle = '#ff8fc0'; g.beginPath(); g.arc(32, 32, 23, 0, 7); g.fill(); dot(9, '#fff8ec'); }
+  else if (id === 'firework'){ dot(16, '#ffd23f'); g.fillStyle = '#fff'; g.beginPath(); g.arc(32, 32, 8, 0, 7); g.fill(); }
+  else { dot(id === 'bazooka' ? 27 : 18, '#6b3a1f'); g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(25, 24, 6, 0, 7); g.fill(); }
+  return new THREE.CanvasTexture(c);
+})());
+const held = new THREE.Sprite(new THREE.SpriteMaterial({ transparent:true, alphaTest:0.05, fog:false })); held.scale.set(1, 1, 1); held.visible = false; scene.add(held);
+const beams = ['#ff5a6e', '#ffd23f', '#4fc3f7'].map((c, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 1), new THREE.MeshBasicMaterial({ color:c, transparent:true, opacity:0.85, fog:false })); m.userData.o = (i - 1)*0.24; m.visible = false; scene.add(m); return m; });
+const shells = []; let laser = null;
+function setWeapon(){ const on = WEAPONS[COS.weapon]; if (on){ held.material.map = getWeaponTex(COS.weapon); held.material.needsUpdate = true; } $('wpIco').src = on ? getWeaponTex(COS.weapon).image.toDataURL() : ''; }
+const wpCan = () => state === 'play' && mode === 'boss' && !!WEAPONS[COS.weapon] && boss.position.z > CFG.bossZ - 6;
+function useWeapon(){
+  const W = WEAPONS[COS.weapon]; if (!wpCan() || wpCD > 0) return;
+  wpCD = W.cd; buzz(40);
+  if (COS.weapon === 'laser'){ laser = { t:0, n:0 }; tone(400, 1500, 0.9, 'sawtooth', 0.05); return; }
+  for (let i = 0; i < W.shots; i++){
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map:getShellTex(COS.weapon), transparent:true, fog:false }));
+    s.scale.setScalar(W.size); s.visible = false; scene.add(s);
+    shells.push({ s, id:COS.weapon, t:-i*0.16, dur:W.dur, dmg:W.dmg, x:P.x, y:P.y + 1.1, side:W.shots > 1 ? (i - (W.shots - 1)/2)*1.6 : 0 });
+  }
+  if (COS.weapon === 'bazooka' || COS.weapon === 'donut'){ shake = 0.25; tone(160, 50, 0.3, 'sawtooth', 0.14); fxSpark(P.x, P.y + 1.2, -0.8, [0xffd23f, 0xff8f3d], 10, 4, 0.7); } else SFX.throwIt();
+}
+function weaponHit(dmg, x, y, z, id){
+  fxSpark(x, y, z, [0xff5a6e, 0xffd23f, 0x7fe3ff], id === 'sling' ? 8 : 16, 8, 1.3); if (dmg >= 3){ shake = 0.5; fxRing(x, y, z, 0xff8f3d, 6); }
+  popup(`-${dmg}!`, '#ff8f3d'); bossHit(dmg);
+}
+function arsenalClear(){ for (const o of shells){ scene.remove(o.s); o.s.material.dispose(); } shells.length = 0; laser = null; beams.forEach(b => b.visible = false); }
+function resetArsenal(){ arsenalClear(); ultN = 0; ultReady = false; ultFall = null; bigChoc.visible = held.visible = false; wpCD = 0; }
+function arsenalUpdate(dt, playing){
+  if (playing){
+    if (wpCD > 0) wpCD -= dt;
+    if (ultFall){
+      const u = ultFall; u.t += dt; const k = Math.min(1, u.t/0.6);
+      bigChoc.position.set(0, 24 + (2.4 - 24)*k*k, u.z); bigChoc.rotation.y = u.t*2.5; bigChoc.scale.setScalar(u.t > 1 ? Math.max(0.01, 1 - (u.t - 1)/0.3) : 1);
+      if (k >= 1 && !u.hit){ u.hit = true; ultHit(); }
+      if (u.t > 1.3){ ultFall = null; bigChoc.visible = false; }
+    }
+    if (mode !== 'boss' && (shells.length || laser)) arsenalClear();
+    for (let i = shells.length - 1; i >= 0; i--){
+      const o = shells[i]; o.t += dt; if (o.t < 0) continue;
+      const k = Math.min(1, o.t/o.dur), bx = boss.position.x, bz = boss.position.z + 1, top = o.id === 'hammer' ? 9 : o.id === 'bazooka' ? 1 : 3;
+      o.s.visible = true; o.s.position.set(o.x + (bx - o.x)*k + Math.sin(k*Math.PI)*o.side, o.y + (BOSS_H*0.5 - o.y)*k + Math.sin(k*Math.PI)*top, bz*k);
+      o.s.scale.setScalar(WEAPONS[o.id].size*(1 + k*1.6)); o.s.material.rotation -= dt*(o.id === 'bazooka' ? 2 : 9);
+      if (o.id !== 'hammer') fxSpark(o.s.position.x, o.s.position.y, o.s.position.z, o.id === 'donut' ? 0xff8fc0 : 0xffb347, 1, 0.6, 0.6, 0.35, true);
+      if (k >= 1){ const q = o.s.position; scene.remove(o.s); o.s.material.dispose(); shells.splice(i, 1); weaponHit(o.dmg, q.x, q.y, q.z, o.id); if (mode !== 'boss') break; }
+    }
+    if (laser){
+      laser.t += dt; const a = new THREE.Vector3(P.x - 0.6, P.y + 1.2, -0.4), b = new THREE.Vector3(boss.position.x, BOSS_H*0.5, boss.position.z);
+      beams.forEach(m => { m.visible = true; m.position.copy(a).add(b).multiplyScalar(0.5); m.position.y += m.userData.o; m.lookAt(b.x, b.y + m.userData.o, b.z); m.scale.set(1, 1, a.distanceTo(b)); m.material.opacity = 0.65 + 0.3*Math.sin(time*50); });
+      const W = WEAPONS.laser;
+      if (laser.n < W.shots && laser.t > 0.15 + laser.n*0.18){ laser.n++; weaponHit(W.dmg, b.x, b.y, b.z + 1, 'laser'); }
+      if (laser && laser.n >= W.shots && laser.t > 0.15 + W.shots*0.18){ laser = null; beams.forEach(m => m.visible = false); }
+    }
+  }
+  held.visible = mode === 'boss' && state !== 'ready' && !!WEAPONS[COS.weapon];
+  if (held.visible) held.position.set(P.x - 0.75, P.y + 0.95, 0.15);
+  // 버튼 표시
+  const play = state === 'play', ub = $('ultBtn'), wb = $('wpBtn');
+  ub.hidden = !play; wb.hidden = !wpCan();
+  if (play){
+    const p = Math.round(ultN/ULT_NEED*100); if (ub.dataset.p !== String(p)){ ub.dataset.p = p; ub.style.setProperty('--p', p + '%'); $('ultTxt').textContent = ultReady ? '궁극기!' : `${ultN}/${ULT_NEED}`; ub.classList.toggle('ready', ultReady); }
+    if (!wb.hidden){ const q = Math.round((1 - Math.max(0, wpCD)/WEAPONS[COS.weapon].cd)*100), txt = wpCD > 0 ? Math.ceil(wpCD) + '초' : '발사!'; if (wb.dataset.p !== q + txt){ wb.dataset.p = q + txt; wb.style.setProperty('--p', q + '%'); $('wpTxt').textContent = txt; wb.classList.toggle('ready', wpCD <= 0); } }
+  }
+}
+// 버튼: 다른 손가락이 화면에 닿아 있어도 눌리게 직접 처리 (버튼 위에서 민 것은 스와이프로만)
+[['ultBtn', useUlt], ['wpBtn', useWeapon]].forEach(([id, fn]) => {
+  const b = $(id); let d = null;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); d = { id:e.pointerId, x:e.clientX, y:e.clientY }; });
+  b.addEventListener('pointerup', e => { if (d && d.id === e.pointerId && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 16) fn(); d = null; });
+  b.addEventListener('pointercancel', () => d = null);
+  b.addEventListener('click', e => { if (e.detail === 0) fn(); });
+});
+{ const [c, g] = canvas(64, 64); g.translate(32, 38); g.rotate(-0.25); g.fillStyle = '#6b3a1f'; g.strokeStyle = '#2b1d5c'; g.lineWidth = 3; g.fillRect(-24, -13, 48, 30); g.strokeRect(-24, -13, 48, 30); g.strokeStyle = '#a5683c'; g.beginPath(); g.moveTo(-8, -13); g.lineTo(-8, 17); g.moveTo(8, -13); g.lineTo(8, 17); g.moveTo(-24, 2); g.lineTo(24, 2); g.stroke(); g.fillStyle = '#ffd23f'; g.strokeStyle = '#2b1d5c'; g.beginPath(); [[-14,-14],[-16,-32],[-6,-23],[0,-35],[6,-23],[16,-32],[14,-14]].forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); g.stroke(); $('ultIco').src = c.toDataURL(); }
+setWeapon();
+
 /* ================= 게임 흐름 ================= */
 function reset(){
   for (let i = active.length - 1; i >= 0; i--) release(i);
-  for (const p of parts){ scene.remove(p); (p.userData.t === 'd' ? dustPool : partPool).push(p); } parts.length = 0; fxClear(); resetPodo();
+  for (const p of parts){ scene.remove(p); (p.userData.t === 'd' ? dustPool : partPool).push(p); } parts.length = 0; fxClear(); resetPodo(); resetArsenal();
   speed = CFG.startSpeed*rideMult(); dist = 0; chocs = 0; golds = 0; nextRow = 28; nextDeco = 0; shake = 0; magnet = 0; crowDrop = 8; portalZ = null;
   eraIdx = 0; nextEraAt = CFG.eraEvery;
   revives = 0; invT = 0; quiz = null; pSprite.visible = true;
@@ -2419,7 +2588,9 @@ function makeQuiz(lv = 0){
   let a, b; do { a = ri(25, 99); b = ri(11, a - 11); } while ((a % 10) < (b % 10)); return { q:`${a} − ${b}`, a:a - b };
 }
 // 제한 시간: 첫 문제 10초, 부활할 때마다 1초씩 줄어 최소 3초
-const quizSec = () => Math.max(3, 10 - revives) + (has('acc', 'flower') ? 3 : 0) + 2*UP.quiz;
+const QUIZ_SECS = [10, 8, 6, 5, 4, 3, 2];   // 부활할수록 짧아지는 제한 시간
+// 꽃 화관 · 시간 강화로 더해지는 시간도 부활할 때마다 1초씩 줄어요
+const quizSec = () => QUIZ_SECS[Math.min(revives, QUIZ_SECS.length - 1)] + Math.max(0, (has('acc', 'flower') ? 3 : 0) + 2*UP.quiz - revives);
 function gameOver(type){
   if (state !== 'play') return;
   state = 'quiz'; shake = 0.4; SFX.crash(); musicStop(); buzz(200); combo = 0; comboT = 0;
@@ -2580,6 +2751,7 @@ function act(a){
 addEventListener('keydown', e => {
   const m = { ArrowLeft:'left', a:'left', A:'left', ArrowRight:'right', d:'right', D:'right', ArrowUp:'up', w:'up', W:'up', ' ':'up', ArrowDown:'down', s:'down', S:'down' }[e.key];
   if (m && state === 'play'){ e.preventDefault(); if (!e.repeat) act(m); }
+  if (state === 'play' && !e.repeat){ if (e.code === 'KeyE') useUlt(); else if (e.code === 'KeyF') useWeapon(); }
   if (state === 'quiz'){ if (/^[0-9]$/.test(e.key)) quizKey(e.key); else if (e.key === 'Backspace') quizKey('del'); else if (e.key === 'Enter') quizKey('ok'); e.preventDefault(); return; }
   if (e.key === 'Enter' && (state === 'ready' || state === 'over') && $('storyOv').hidden) start();
   if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') setPause(state === 'play');
@@ -2828,7 +3000,7 @@ function update(dt){
       else o.position.y = u.by + Math.sin(time*6)*0.12;
       o.rotation.y += dt*4;
       if (playing && Math.abs(o.position.z) < 0.9 && Math.abs(o.position.x - P.x) < 0.95 && o.position.y > P.y - 0.4 && o.position.y < P.y + h + 0.5){
-        burst(o.position.x, o.position.y, 0, [0xffd23f, 0x6b3a1f], 10); release(i); fireShot(); continue;
+        burst(o.position.x, o.position.y, 0, [0xffd23f, 0x6b3a1f], 10); release(i); ultAdd(5); fireShot(); continue;
       }
     } else if (u.kind === 'bone'){
       u.ring.position.y = 0.04 - o.position.y; u.sign.position.y = 1.0 + Math.sin(time*8)*0.08; u.bone.material.rotation = Math.sin(time*5)*0.35;
@@ -2858,7 +3030,7 @@ function update(dt){
   }
 
   fxUpdate(dt, move, playing);
-  podoUpdate(dt, move, playing);
+  podoUpdate(dt, move, playing); arsenalUpdate(dt, playing);
   // 파티클
   for (let i = parts.length - 1; i >= 0; i--){
     const p = parts[i], u = p.userData;
