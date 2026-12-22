@@ -2827,7 +2827,7 @@ const RANK_ONLINE = { projectId:'seeun-run', apiKey:'AIzaSyB94bnpyuertnDiu474dtD
 const RANK_MAX = 20;
 const RANK_SINCE = '2026-12-22T00:02:55Z';   // 랭킹 초기화 시각: 이 시각 이후 기록만 보여요
 try { if (localStorage.getItem('tr_rank_reset') !== RANK_SINCE){ localStorage.removeItem('tr_rank'); localStorage.setItem('tr_rank_reset', RANK_SINCE); } } catch(e){}
-const RANK_HOME = 'https://leems109.github.io/se-eun_run/';   // 온라인 랭킹이 되는 게임 주소
+const RANK_HOME = 'https://leems-dev.github.io/choco_run/';   // 온라인 랭킹이 되는 게임 주소
 const RANK_BLOCKED = /(^|\.)claude(usercontent)?\.(ai|com)$/.test(location.hostname);   // Claude 링크는 외부 서버 연결이 막혀 있어 기기에만 저장
 const rankOnline = () => !RANK_BLOCKED && !!(RANK_ONLINE.projectId && RANK_ONLINE.apiKey);
 function rankHomeNote(el, text){   // 안내 문구 + 온라인 랭킹 주소
