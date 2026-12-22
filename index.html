@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>초코 타임 러너</title>
-<meta name="claude:search" content="3레인 엔드리스 러너 게임. 초콜릿 시계탑의 태엽을 훔친 시간 도둑 까마귀를 쫓아 원시시대, 중세, 미래도시를 달리며 장애물을 점프와 슬라이드로 피하고 초콜릿을 모은다. 시대마다 다른 3D 풍경과 장애물, 타임 포털, 황금 초콜릿 자석이 있고 캐릭터 이미지를 직접 바꿀 수 있다. 키보드와 모바일 스와이프로 조작한다.">
+<meta name="claude:search" content="3레인 엔드리스 러너 게임. 초콜릿 시계탑의 태엽을 훔친 시간 도둑 까마귀를 쫓아 원시시대, 중세, 미래도시를 달리며 장애물을 점프와 슬라이드로 피하고 초콜릿을 모은다. 시대마다 다른 3D 풍경과 장애물, 타임 포털, 황금 초콜릿 자석, 보스전, 산수 부활 문제, 탈것과 무기를 사는 초콜릿 상점이 있다. 키보드와 모바일 스와이프로 조작한다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <style>
@@ -941,6 +941,7 @@ const RIDES = {
   hover: { name:'호버보드',     spd:0.16, price:450,  top:36, fl:0.18 },
   cloud: { name:'무지개 구름',  spd:0.25, price:800,  top:26, fl:0.2 },
   rocket:{ name:'로켓 보드',    spd:0.35, price:1200, top:34, fl:0.25 },
+  ufo:   { name:'UFO',          spd:0.5,  price:2500, top:36, fl:0.4 },
 };
 if (!RIDES[COS.ride]) COS.ride = 'none';
 if (!COS.owned.includes('ride:none')) COS.owned.push('ride:none');
@@ -967,6 +968,14 @@ function drawRide(g, k){
     [[50, 46, 24], [82, 36, 28], [118, 36, 28], [150, 46, 24]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, Math.PI*0.95, Math.PI*2.05); g.stroke(); });
     g.fillStyle = '#ff9ab8'; [[78, 50], [122, 50]].forEach(([x, y]) => { g.beginPath(); g.ellipse(x, y, 7, 4, 0, 0, 7); g.fill(); });
     g.fillStyle = OUT; [[86, 42], [114, 42]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); });
+  } else if (k === 'ufo'){
+    const bm = g.createLinearGradient(0, 62, 0, 90); bm.addColorStop(0, 'rgba(140,255,190,.85)'); bm.addColorStop(1, 'rgba(140,255,190,0)');
+    g.fillStyle = bm; g.beginPath(); g.moveTo(72, 62); g.lineTo(128, 62); g.lineTo(156, 90); g.lineTo(44, 90); g.closePath(); g.fill();
+    g.fillStyle = '#8f7bff'; g.beginPath(); g.ellipse(100, 58, 52, 14, 0, 0, 7); g.fill(); g.stroke();
+    const bd = g.createLinearGradient(0, 30, 0, 66); bd.addColorStop(0, '#f4f7ff'); bd.addColorStop(1, '#9aa9d6');
+    g.fillStyle = bd; g.beginPath(); g.ellipse(100, 48, 94, 17, 0, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = '#7fe3ff'; g.beginPath(); g.ellipse(100, 39, 54, 8, 0, 0, 7); g.fill(); g.stroke();
+    ['#ff5a6e', '#ffd23f', '#7cd957', '#ff8fc0', '#7cd957', '#ffd23f', '#ff5a6e'].forEach((c, i) => { const a = (i - 3)/3.6; g.fillStyle = c; g.beginPath(); g.arc(100 + Math.sin(a)*98, 48 + Math.cos(a)*9, 5, 0, 7); g.fill(); g.lineWidth = 2; g.stroke(); });
   } else if (k === 'rocket'){
     [[62], [138]].forEach(([x]) => {
       g.fillStyle = '#ff7a3d'; g.beginPath(); g.moveTo(x - 14, 54); g.lineTo(x, 89); g.lineTo(x + 14, 54); g.closePath(); g.fill();
@@ -994,6 +1003,7 @@ function placeRide(baseY){
   rideSprite.position.set(P.x, baseY + bob, 0.05);
   rideSprite.material.rotation = P.tilt*0.15;
   if (COS.ride === 'rocket' && state === 'play' && Math.random() < 0.3) burst(P.x + (Math.random() < 0.5 ? -0.4 : 0.4), baseY + bob, 0.2, [0xffd23f, 0xff7a3d], 1);
+  if (COS.ride === 'ufo' && state === 'play' && Math.random() < 0.3) fxSpark(P.x + (Math.random() - 0.5)*1.1, baseY + bob*0.5, 0.2, [0x8cffbe, 0x7fe3ff, 0xc9a2ff], 1, 0.8, 0.6, 0.5, true);
   return bob + (90 - r.top)/90*RIDE_H - 0.04;
 }
 
@@ -1864,6 +1874,7 @@ function runBossAct(dt, iv){
 }
 
 /* ================= 초콜릿 상점 · 오늘의 미션 ================= */
+const SHOP_RATE = 0.5;   // 한 판에서 먹은 초콜릿 중 상점용으로 쌓이는 비율
 let wallet = 0;
 try { wallet = +localStorage.getItem('tr_wallet') || 0; } catch(e){}
 const saveWallet = () => { try { localStorage.setItem('tr_wallet', wallet); } catch(e){} };
@@ -2675,7 +2686,8 @@ function finishGame(type){
   const isBest = score > best;
   const earn = Math.round((chocs + golds*5) * (has('acc', 'crown') ? 1.3 : 1));
   const before = total; total += earn;
-  wallet += earn; const misGot = missionsAfterRun();
+  const pocket = Math.round(earn*SHOP_RATE);
+  wallet += pocket; const misGot = missionsAfterRun();
   if (isBest) best = score;
   endingNow = total >= CFG.goal*(ends + 1);
   if (endingNow){   // 시계탑 복구 완료! 엔딩 + 보상, 다음 회차로
@@ -2686,7 +2698,7 @@ function finishGame(type){
   try { localStorage.setItem('tr_best', best); localStorage.setItem('tr_total', total); localStorage.setItem('tr_wallet', wallet); } catch(e){}
   setTimeout(() => {
     const f = $('final'); f.textContent = '';
-    [['점수', score + (isBest ? '  최고 기록!' : '')], ['거리', Math.floor(dist) + ' m'], ['초콜릿', chocs + (golds ? ` (황금 ${golds})` : '')], ['최대 콤보', RUN.maxCombo], ['산수 문 정답', RUN.gates + '번'], ['물리친 먹깨비', bossNo], ['산수로 부활', revives + '번'], ['도착한 시대', `${eraIdx+1}장 · ${themeOf(eraIdx).name}`]]
+    [['점수', score + (isBest ? '  최고 기록!' : '')], ['거리', Math.floor(dist) + ' m'], ['초콜릿', chocs + (golds ? ` (황금 ${golds})` : '')], ['상점 초콜릿', `+${pocket}`], ['최대 콤보', RUN.maxCombo], ['산수 문 정답', RUN.gates + '번'], ['물리친 먹깨비', bossNo], ['산수로 부활', revives + '번'], ['도착한 시대', `${eraIdx+1}장 · ${themeOf(eraIdx).name}`]]
       .forEach(([k, v]) => { const a = document.createElement('div'); a.textContent = k; const b = document.createElement('span'); b.textContent = v; f.append(a, b); });
     const pct = restore();
     $('overTitle').textContent = endingNow ? '세은이가 시계탑을 고쳤어요!' : mode === 'boss' ? '먹깨비에게 당했어요!' : '세은이가 까마귀를 놓쳤어요!';
