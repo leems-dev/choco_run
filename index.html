@@ -695,6 +695,19 @@ function release(i){
 const OUT = '#2b1d5c';
 /* 세은 꾸미기: 유니폼 색 · 머리 장식 (상점에서 바꿈) */
 const JERSEYS = { blue:['#1c4fc9','#163f9e','#d7263d'], red:['#d62839','#a51d2c','#1f2552'], pink:['#ff6fae','#d94f8c','#7b2cbf'], green:['#25a55f','#1b7d48','#ffd23f'], purple:['#7b4fd6','#5c38a8','#ffd23f'], gold:['#f2b705','#c48f00','#d7263d'] , mint:['#2ec4b6','#1f9488','#ff6fae'], choco:['#7a4a2a','#5a341c','#ffd23f'] };
+// 상점 초기화: 이 값을 바꾸면 모든 기기에서 다음에 열 때 한 번 초콜릿·구매 아이템·강화가 초기화돼요 (이전 값은 tr_shop_bak에 보관)
+const SHOP_RESET = '2026-12-23';
+try {
+  if (localStorage.getItem('tr_shop_reset') !== SHOP_RESET){
+    const keys = ['tr_wallet', 'tr_cos', 'tr_up'], bak = {};
+    keys.forEach(k => { const v = localStorage.getItem(k); if (v !== null) bak[k] = v; });
+    if (Object.keys(bak).length) localStorage.setItem('tr_shop_bak', JSON.stringify(bak));
+    let clock = false; try { clock = JSON.parse(bak.tr_cos).owned.includes('acc:clock'); } catch(e){}
+    keys.forEach(k => localStorage.removeItem(k));
+    if (clock) localStorage.setItem('tr_cos', JSON.stringify({ jersey:'blue', owned:['acc:clock'] }));   // 엔딩 보상(시계탑 왕관)은 산 물건이 아니라서 남겨요
+    localStorage.setItem('tr_shop_reset', SHOP_RESET);
+  }
+} catch(e){}
 let COS = { jersey:'blue', acc:'ribbon', ride:'none', shoe:'basic', dog:'bandana', weapon:'none', owned:['weapon:none', 'jersey:blue', 'acc:ribbon', 'ride:none', 'shoe:basic', 'dog:bandana'] }, UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0 };
 try {
   const c = JSON.parse(localStorage.getItem('tr_cos') || 'null'); if (c && JERSEYS[c.jersey] && Array.isArray(c.owned)){ COS = Object.assign(COS, c); ['weapon:none', 'jersey:blue', 'acc:ribbon', 'ride:none', 'shoe:basic', 'dog:bandana'].forEach(k => { if (!COS.owned.includes(k)) COS.owned.push(k); }); if (!COS.shoe) COS.shoe = 'basic'; if (!COS.dog) COS.dog = 'bandana'; }
