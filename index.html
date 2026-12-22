@@ -108,6 +108,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 .rankReg{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
 .rankReg input{font:inherit;font-size:18px;width:9.5em;min-height:46px;padding:6px 14px;border-radius:999px;border:3px solid var(--acc);background:#fff8ec;color:#2b1d5c;text-align:center;user-select:text;-webkit-user-select:text}
 .rankReg button{font-size:17px;min-height:46px;padding:8px 18px}
+#rankMsg a,#rankSrc a{color:#ffd23f;text-decoration:underline}
 #rankMsg{font-size:15px;min-height:1.3em;color:#ffe2c2}
 .rankBox{width:min(380px,92vw);background:rgba(255,255,255,.1);border-radius:16px;padding:10px 14px;max-height:52vh;overflow:auto}
 .rankBox ol{margin:0;padding:0;list-style:none;display:grid;gap:4px}
@@ -2487,7 +2488,7 @@ function finishGame(type){
     $('tip').textContent = tip;
     $('misDone').textContent = misGot.length ? '미션 완료! ' + misGot.join(' · ') : ''; refreshWallet();
     lastRun = { score, dist:Math.floor(dist), boss:bossNo, saved:false };
-    $('rankReg').hidden = score <= 0; $('rankMsg').textContent = ''; $('rankSave').disabled = false; $('rankName').value = rankNameSaved;
+    $('rankReg').hidden = score <= 0; rankHomeNote($('rankMsg'), RANK_BLOCKED ? '이 주소에서는 기록이 이 기기에만 저장돼요.' : ''); $('rankSave').disabled = false; $('rankName').value = rankNameSaved;
     showOnly('overOv'); $('pauseBtn').hidden = true;
     if (endingNow) playEnding();
   }, 200);
@@ -2605,7 +2606,13 @@ const RANK_ONLINE = { projectId:'seeun-run', apiKey:'AIzaSyB94bnpyuertnDiu474dtD
 const RANK_MAX = 20;
 const RANK_SINCE = '2026-12-22T00:02:55Z';   // 랭킹 초기화 시각: 이 시각 이후 기록만 보여요
 try { if (localStorage.getItem('tr_rank_reset') !== RANK_SINCE){ localStorage.removeItem('tr_rank'); localStorage.setItem('tr_rank_reset', RANK_SINCE); } } catch(e){}
-const rankOnline = () => !!(RANK_ONLINE.projectId && RANK_ONLINE.apiKey);
+const RANK_HOME = 'https://leems109.github.io/se-eun_run/';   // 온라인 랭킹이 되는 게임 주소
+const RANK_BLOCKED = /(^|\.)claude(usercontent)?\.(ai|com)$/.test(location.hostname);   // Claude 링크는 외부 서버 연결이 막혀 있어 기기에만 저장
+const rankOnline = () => !RANK_BLOCKED && !!(RANK_ONLINE.projectId && RANK_ONLINE.apiKey);
+function rankHomeNote(el, text){   // 안내 문구 + 온라인 랭킹 주소
+  el.textContent = text; if (!RANK_BLOCKED) return;
+  const a = document.createElement('a'); a.href = RANK_HOME; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '온라인 랭킹 게임 열기'; el.append(' ', a);
+}
 let lastRun = null, rankNameSaved = '', rankMine = null;
 try { rankNameSaved = localStorage.getItem('tr_name') || ''; } catch(e){}
 const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 8);
@@ -2631,14 +2638,29 @@ async function rankSubmit(entry){
     list.sort((a, b) => b.score - a.score); rankLocalSave(list); return id;
   }
   const r = await fetch(`${FS()}/scores?key=${encodeURIComponent(RANK_ONLINE.apiKey)}`, { method:'POST', headers:{ 'Content-Type':'application/json' },
-    body: JSON.stringify({ fields:{ name:{ stringValue:entry.name }, score:{ integerValue:String(entry.score) }, dist:{ integerValue:String(entry.dist) }, boss:{ integerValue:String(entry.boss) }, at:{ timestampValue:new Date().toISOString() } } }) });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
+    body: JSON.stringify({ fields:{ name:{ stringValue:entry.name }, score:{ integerValue:String(entry.score) }, dist:{ integerValue:String(entry.dist) }, boss:{ integerValue:String(entry.boss) }, at:{ timestampValue:entry.at || new Date().toISOString() } } }) });
+  if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status:r.status });
   return (await r.json()).name;
 }
+// 인터넷이 끊겨 못 올린 기록은 보관했다가 다시 올리기
+const rankQueue = () => { try { const q = JSON.parse(localStorage.getItem('tr_rankq') || '[]'); return Array.isArray(q) ? q : []; } catch(e){ return []; } };
+const rankQueueSave = q => { try { localStorage.setItem('tr_rankq', JSON.stringify(q.slice(-20))); return true; } catch(e){ return false; } };
+let rankFlushing = false;
+async function rankFlush(){
+  if (rankFlushing || !rankOnline()) return;
+  rankFlushing = true;
+  try {
+    for (let q = rankQueue(); q.length; q = rankQueue()){
+      try { await rankSubmit(q[0]); } catch(e){ if (!e.status || e.status >= 500 || e.status === 429) break; }   // 서버가 거절한 기록은 버리고, 연결 문제면 다음에 다시
+      if (!rankQueueSave(rankQueue().slice(1))) break;
+    }
+  } finally { rankFlushing = false; }
+}
+addEventListener('online', rankFlush); rankFlush();
 async function openRank(){
   const back = $('overOv').hidden ? 'startOv' : 'overOv';
   showOnly('rankOv'); $('rankOv').dataset.back = back;
-  $('rankSrc').textContent = rankOnline() ? '모두의 온라인 랭킹 (상위 20명)' : '이 기기에서 플레이한 기록 (상위 20명)';
+  rankHomeNote($('rankSrc'), rankOnline() ? '모두의 온라인 랭킹 (상위 20명)' : '이 기기에서 플레이한 기록 (상위 20명).');
   const ol = $('rankList'); ol.textContent = '';
   const info = document.createElement('li'); info.className = 'empty'; info.textContent = '불러오는 중…'; ol.append(info);
   try {
@@ -2658,11 +2680,15 @@ $('rankSave').addEventListener('click', async () => {
   const name = cleanName($('rankName').value);
   if (!name){ $('rankMsg').textContent = '이름을 적어 주세요!'; $('rankName').focus(); return; }
   $('rankSave').disabled = true; $('rankMsg').textContent = '등록하는 중…';
+  const run = lastRun, entry = { name, score:run.score, dist:run.dist, boss:run.boss, at:new Date().toISOString() };
   try {
-    rankMine = await rankSubmit({ name, score:lastRun.score, dist:lastRun.dist, boss:lastRun.boss });
-    lastRun.saved = true; rankNameSaved = name; try { localStorage.setItem('tr_name', name); } catch(e){}
+    rankMine = await rankSubmit(entry);
+    run.saved = true; rankNameSaved = name; try { localStorage.setItem('tr_name', name); } catch(e){}
     $('rankMsg').textContent = '등록 완료!'; $('rankReg').hidden = true; openRank();
-  } catch(e){ $('rankSave').disabled = false; $('rankMsg').textContent = '등록하지 못했어요. 잠시 후 다시 눌러 주세요.'; }
+  } catch(e){
+    if (!e.status && rankQueueSave(rankQueue().concat(entry))){ run.saved = true; $('rankReg').hidden = true; $('rankMsg').textContent = '인터넷 연결이 안 돼서 기록을 보관했어요. 연결되면 자동으로 올릴게요!'; }
+    else { $('rankSave').disabled = false; $('rankMsg').textContent = `등록하지 못했어요 (${e.status ? '서버 오류 ' + e.status : '저장 공간 오류'}). 잠시 후 다시 눌러 주세요.`; }
+  }
 });
 $('rankName').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('rankSave').click(); });
 document.querySelectorAll('.rankOpen').forEach(b => b.addEventListener('click', openRank));
