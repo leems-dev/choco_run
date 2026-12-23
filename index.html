@@ -779,6 +779,7 @@ try {
 } catch(e){}
 // 테스트 게임(Claude 링크)만: 이 값을 바꿔 올리면 다음에 열 때 한 번 강화(무기 · 파워업)가 0단계로 돌아가요. 산 물건은 남아요
 const TEST_HOST = /(^|\.)claude(usercontent)?\.(ai|com)$/.test(location.hostname), TEST_UP_RESET = '2026-12-23-1';
+if (TEST_HOST) cpGot = { easy:1, normal:1, hard:1 };   // 테스트 게임은 모든 난이도에서 화산(100,000점)부터 바로 출발할 수 있어요
 try {
   if (TEST_HOST && localStorage.getItem('tr_test_up_reset') !== TEST_UP_RESET){
     UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0, w:{} };
