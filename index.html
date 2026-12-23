@@ -17,6 +17,10 @@ canvas{display:block;width:100%;height:100%}
 #hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:12px 14px;pointer-events:none;text-shadow:0 2px 0 rgba(0,0,0,.4)}
 #hud .big{font-size:30px;line-height:1}
 #hud .sm{font-size:14px;opacity:.9}
+#hud .bestRow{display:flex;justify-content:flex-end;align-items:center;gap:6px;white-space:nowrap}
+#hud #hudMode{padding:0 8px;border-radius:99px;font-size:12px;line-height:18px;opacity:1;text-shadow:none;background:#7fe3ff;color:#10304a}
+#hud #hudMode[data-k=easy]{background:#9be37a;color:#173a0c}
+#hud #hudMode[data-k=hard]{background:#ff6b6b;color:#3a0008}
 .chocIco{display:inline-block;width:20px;height:14px;border-radius:3px;vertical-align:-1px;margin-right:6px;background:linear-gradient(90deg,#6b3a1f 0 55%,#d7263d 55%);box-shadow:inset 0 0 0 2px rgba(0,0,0,.25)}
 #chocs{font-size:24px;color:#ffe2c2}
 #magnet{margin-top:6px;height:8px;width:110px;margin-left:auto;border-radius:9px;background:rgba(255,255,255,.2);overflow:hidden}
@@ -193,7 +197,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 <div id="wrap">
   <div id="hud" hidden>
     <div><div class="big" id="score">0</div><div class="sm" id="dist">0 m</div><div class="sm" id="chap"></div></div>
-    <div style="text-align:right"><div id="chocs"><span class="chocIco"></span>0</div><div class="sm" id="best">최고 0</div><div id="magnet" hidden><i></i></div><div id="pw" hidden></div></div>
+    <div style="text-align:right"><div id="chocs"><span class="chocIco"></span>0</div><div class="bestRow"><span class="sm" id="hudMode"></span><span class="sm" id="best">최고 0</span></div><div id="magnet" hidden><i></i></div><div id="pw" hidden></div></div>
   </div>
   <div id="combo" hidden></div>
   <div id="gateQ" hidden></div>
@@ -3086,6 +3090,7 @@ function setDiff(k){
   diff = k; DF = DIFF[k]; try { localStorage.setItem('tr_diff', k); } catch(e){}
   [...$('diffRow').children].forEach(b => { const on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $('diffInfo').textContent = DF.info; showCp();
+  $('hudMode').textContent = DF.name; $('hudMode').dataset.k = k;   // 달리는 동안 오른쪽 위에 표시
 }
 Object.keys(DIFF).forEach(k => {
   const b = document.createElement('button'); b.type = 'button'; b.textContent = DIFF[k].name; b.dataset.k = k;
