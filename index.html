@@ -75,6 +75,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 .hero span{font-size:14px;opacity:.92}
 @media(max-height:680px){.keys,.note{display:none}}
 .cpBtn{background:#ff7a3d;color:#fff;box-shadow:0 5px 0 #a83a12}
+.partyBtn{background:linear-gradient(90deg,#ff4fc0,#8a5bff);color:#fff;box-shadow:0 5px 0 #5a2a9c}
 /* 저녁 7시 클럽 파티: 번쩍임 없이 천천히 흐르는 조명 */
 .partyPill{font-size:15px;padding:5px 14px;border-radius:99px;background:rgba(255,95,200,.2);border:2px solid #ff7ad1;color:#ffe3f6}
 #club{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 90px 12px rgba(255,60,200,.5)}
@@ -247,6 +248,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
       <button id="startBtn">달리기 시작</button>
       <button id="cpBtn" class="cpBtn" hidden>🌋 화산부터 달리기</button>
       <button id="carBtn" class="carBtn">🚗 자동차 타고 출발</button>
+      <button id="partyBtn" class="partyBtn">🪩 파티 가기!</button>
       <button id="storyBtn" class="ghost">이야기 보기</button>
       <button class="ghost rankOpen">랭킹 보기</button>
       <button class="ghost shopOpen">초콜릿 상점</button>
@@ -266,7 +268,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
       <b>탈것</b><span>상점에서 사서 타면 더 빨리 달려요 (거리 점수도 쑥쑥)</span>
       <b>3 · 6 · 9장 끝</b><span>보스 먹깨비 · 저팔계 등장! 초코 폭탄을 주워 맞히기</span>
     </div>
-    <div class="row"><button class="ghost musicT">음악 켬</button><button class="ghost sfxT">효과음 켬</button><button class="ghost" id="partyTest" hidden>🪩 파티 켜기/끄기 (테스트용)</button></div>
+    <div class="row"><button class="ghost musicT">음악 켬</button><button class="ghost sfxT">효과음 켬</button></div>
   </div>
 
   <div class="ov" id="storyOv" hidden>
@@ -303,7 +305,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
     <div class="dancers"><img id="danceA" alt="춤추는 세은이"><img id="danceB" alt="춤추는 포도"></div>
     <div class="gift" id="partyGift"></div>
     <div class="walletTxt" id="partyWallet"></div>
-    <button id="partyGo">신난다! 파티 가기</button>
+    <div class="row"><button id="partyGo" class="partyBtn">🪩 파티 가기!</button><button id="partyClose" class="ghost">닫기</button></div>
     <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   </div>
 
@@ -3325,13 +3327,17 @@ $('againBtn').addEventListener('click', restart);
 /* ================= 저녁 7시 클럽 파티 (매일) =================
    한국 시간 19~20시: 클럽 분위기 · 19시~자정 사이에 게임을 켜거나 하고 있으면 하루 한 번 초콜릿 선물이 자동으로 들어와요 */
 const PARTY = { from:19, clubEnd:20, gift:1000 };
-let partyForce = false, partyDone = '';
+let partyRun = false, partyDone = '';
 const kst = () => { const d = new Date(Date.now() + 9*3600e3); return { h:d.getUTCHours(), day:d.toISOString().slice(0, 10) }; };
 const partyGot = day => { try { return partyDone === day || localStorage.getItem('tr_party') === day; } catch(e){ return partyDone === day; } };
 function giveGift(day){ partyDone = day; try { localStorage.setItem('tr_party', day); } catch(e){} wallet += PARTY.gift; saveWallet(); refreshWallet(); }
-function openParty(got){
+// '파티 가기!': 시간과 상관없이 클럽 분위기로 달려요. 처음 화면으로 돌아오면 원래대로 (선물은 저녁 7시부터 하루 한 번)
+function goParty(){
+  partyRun = true; start(); showBanner('🪩 클럽 파티 입장!', '미러볼 아래서 신나게 달려요'); partyTick();
+}
+function openParty(){
   $('danceA').src = FR.v.image.toDataURL(); $('danceB').src = PODO_F.run0.image.toDataURL();
-  $('partyGift').textContent = got ? `🎁 초콜릿 ${PARTY.gift.toLocaleString()}개를 받았어요!` : '오늘 선물은 이미 받았어요!';
+  $('partyGift').textContent = `🎁 초콜릿 ${PARTY.gift.toLocaleString()}개를 받았어요!`;
   $('partyWallet').textContent = walletText(); showOnly('partyOv');
 }
 // 3D: 미러볼과 천천히 도는 조명 줄기
@@ -3353,16 +3359,17 @@ function setClub(on){
   applyTheme(eraIdx, false); if (mode !== 'boss') musicEra(eraIdx);
 }
 function partyTick(){
-  const { h, day } = kst(), on = partyForce || (h >= PARTY.from && h < PARTY.clubEnd);
+  const { h, day } = kst(), on = partyRun || (h >= PARTY.from && h < PARTY.clubEnd);
   if (on !== clubOn) setClub(on);
   $('partyPill').textContent = on ? '🪩 지금은 클럽 파티 시간!' : h < PARTY.from ? `🪩 저녁 7시 파티! 초콜릿 ${PARTY.gift.toLocaleString()}개 선물` : '🪩 클럽 파티는 내일 저녁 7시에 또 열려요';
   if (h < PARTY.from || partyGot(day)) return;
   if (state === 'play'){   // 달리는 중이면 멈추지 않고 바로 선물
     giveGift(day); SFX.gold(); showBanner('🪩 저녁 7시 클럽 파티!', `선물로 상점 초콜릿 ${PARTY.gift.toLocaleString()}개를 받았어요`); popup(`🎁 초콜릿 +${PARTY.gift.toLocaleString()}!`, '#ff9be0', true);
-  } else if (state === 'ready' && !$('startOv').hidden){ giveGift(day); openParty(true); }
+  } else if (state === 'ready' && !$('startOv').hidden){ giveGift(day); openParty(); }
 }
-$('partyGo').addEventListener('click', () => { audioOn(); SFX.win(); showOnly('startOv'); refreshWallet(); });
-if (TEST_HOST){ $('partyTest').hidden = false; $('partyTest').addEventListener('click', () => { partyForce = !partyForce; partyTick(); if (partyForce && !$('startOv').hidden) openParty(false); }); }
+$('partyClose').addEventListener('click', () => { showOnly('startOv'); refreshWallet(); });
+['partyBtn', 'partyGo'].forEach(id => $(id).addEventListener('click', goParty));
+$('partyBtn').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
 setInterval(partyTick, 1000);
 $('carBtn').addEventListener('click', openCar);
 $('carMinus').addEventListener('click', () => { carPick--; renderCar(); }); $('carPlus').addEventListener('click', () => { carPick++; renderCar(); });
@@ -3370,7 +3377,7 @@ $('carClose').addEventListener('click', () => { showOnly('startOv'); refreshWall
 $('carGoBtn').addEventListener('click', () => { if (wallet < carPick*CAR_PRICE) return; carBuy = carPick; start(); });
 ['carBtn', 'carOv'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }));   // 버튼을 누른 Enter가 그냥 출발로 이어지지 않게
 $('cpBtn').addEventListener('click', () => start(true)); $('cpBtn').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
-function goHome(){ musicStop(); $('banner').style.opacity = 0; state = 'ready'; reset(); showOnly('startOv'); $('hud').hidden = $('pauseBtn').hidden = true; showCp(); restore(); refreshWallet(); }
+function goHome(){ partyRun = false; musicStop(); $('banner').style.opacity = 0; state = 'ready'; reset(); showOnly('startOv'); $('hud').hidden = $('pauseBtn').hidden = true; showCp(); restore(); refreshWallet(); partyTick(); }
 $('homeBtn').addEventListener('click', goHome);
 $('quitBtn').addEventListener('click', () => { if (state !== 'pause') return; bankRun(); saveRun(); goHome(); });   // 나가도 그때까지 모은 초콜릿은 저장
 // 테스트 게임(Claude 링크)에서만 보이는 버튼: 체크포인트 점수까지 가지 않고 화산을 확인
