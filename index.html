@@ -1891,6 +1891,8 @@ function runBossAct(dt, iv){
 const SHOP_RATE = 0.5;   // 한 판에서 먹은 초콜릿 중 상점용으로 쌓이는 비율
 let wallet = 0;
 try { wallet = +localStorage.getItem('tr_wallet') || 0; } catch(e){}
+// 테스트 게임(Claude 링크)은 열 때마다 초콜릿 999,999개로 시작해요. 깃허브 페이지의 실제 게임에는 적용되지 않아요
+if (/(^|\.)claude(usercontent)?\.(ai|com)$/.test(location.hostname)) wallet = 999999;
 const saveWallet = () => { try { localStorage.setItem('tr_wallet', wallet); } catch(e){} };
 const saveCos = () => { try { localStorage.setItem('tr_cos', JSON.stringify(COS)); localStorage.setItem('tr_up', JSON.stringify(UP)); } catch(e){} };
 const SHOP = {
