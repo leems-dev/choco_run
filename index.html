@@ -75,6 +75,11 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 .hero span{font-size:14px;opacity:.92}
 @media(max-height:680px){.keys,.note{display:none}}
 .cpBtn{background:#ff7a3d;color:#fff;box-shadow:0 5px 0 #a83a12}
+/* 모두에게 보이는 공지 */
+#notice{position:absolute;z-index:40;top:112px;left:50%;width:max-content;max-width:min(440px,90vw);padding:8px 18px 10px;border-radius:18px;background:#fff8ec;color:#2b1d5c;border:4px solid #ffd23f;box-shadow:0 8px 24px rgba(0,0,0,.35);text-align:center;font-size:19px;line-height:1.35;pointer-events:none;opacity:0;visibility:hidden;transform:translate(-50%,-14px);transition:opacity .3s,transform .3s,visibility .3s;overflow-wrap:anywhere}
+#notice.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
+#notice b{display:block;font-weight:400;font-size:14px;color:#b3540f}
+.noticePill{font-size:15px;line-height:1.35;padding:6px 16px;border-radius:16px;background:#fff8ec;color:#2b1d5c;max-width:min(420px,92vw);overflow-wrap:anywhere}
 .partyBtn{background:linear-gradient(90deg,#ff4fc0,#8a5bff);color:#fff;box-shadow:0 5px 0 #5a2a9c}
 /* 저녁 7시 클럽 파티: 번쩍임 없이 천천히 흐르는 조명 */
 .partyPill{font-size:15px;padding:5px 14px;border-radius:99px;background:rgba(255,95,200,.2);border:2px solid #ff7ad1;color:#ffe3f6}
@@ -241,6 +246,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 
   <div class="ov" id="startOv">
     <h1><small>시간 도둑을 쫓아라</small>초코 타임 러너</h1>
+    <div class="noticePill" id="noticePill" hidden></div>
     <div class="partyPill" id="partyPill"></div>
     <div class="hero"><img id="heroImg" alt="주인공 세은 캐릭터"><div><b>주인공 · 세은</b><span>초콜릿을 세상에서 제일 좋아하는 시간 마을의 꼬마 달리기 선수</span></div></div>
     <div class="diffBox"><div class="diffRow" id="diffRow" role="group" aria-label="난이도 고르기"></div><div id="diffInfo" aria-live="polite"></div></div>
@@ -298,6 +304,8 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
     <div class="shopTabs" id="shopTabs"></div>
     <div class="shopBox" id="shopList"></div>
   </div>
+
+  <div id="notice" role="status" aria-live="polite"><b>📢 공지</b><span id="noticeT"></span></div>
 
   <div class="ov" id="partyOv" hidden>
     <div class="ball" aria-hidden="true"></div>
@@ -3371,6 +3379,23 @@ $('partyClose').addEventListener('click', () => { showOnly('startOv'); refreshWa
 ['partyBtn', 'partyGo'].forEach(id => $(id).addEventListener('click', goParty));
 $('partyBtn').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
 setInterval(partyTick, 1000);
+/* ================= 공지: 모든 플레이어에게 보이는 글 =================
+   저장소의 notice.txt에 적힌 글을 20초마다 확인해요. 저장소 주인만 바꿀 수 있고, 파일을 비우면 공지가 사라져요 */
+const NOTICE_MAX = 100; let noticeNow = null;
+function showNotice(text){
+  $('noticePill').hidden = !text; $('noticePill').textContent = text ? '📢 ' + text : '';
+  let seen = ''; try { seen = localStorage.getItem('tr_notice') || ''; } catch(e){}
+  if (text === noticeNow || (noticeNow === null && text === seen)){ noticeNow = text; return; }   // 이미 본 공지는 첫 화면에만
+  noticeNow = text; try { localStorage.setItem('tr_notice', text); } catch(e){}
+  clearTimeout(showNotice.tm); $('notice').classList.toggle('on', !!text); if (!text) return;
+  $('noticeT').textContent = text; tone(784, 784, 0.12, 'triangle', 0.1); tone(1047, 1047, 0.2, 'triangle', 0.1, 0.14);
+  showNotice.tm = setTimeout(() => $('notice').classList.remove('on'), 10000);
+}
+async function noticeCheck(){
+  if (document.hidden) return;
+  try { const r = await fetch('notice.txt?t=' + Date.now(), { cache:'no-store' }); if (r.ok) showNotice((await r.text()).replace(/\s+/g, ' ').trim().slice(0, NOTICE_MAX)); else if (r.status === 404) showNotice(''); } catch(e){}   // 인터넷이 끊기면 다음에 다시
+}
+if (!TEST_HOST && location.protocol.startsWith('http')){ noticeCheck(); setInterval(noticeCheck, 20000); document.addEventListener('visibilitychange', noticeCheck); }
 $('carBtn').addEventListener('click', openCar);
 $('carMinus').addEventListener('click', () => { carPick--; renderCar(); }); $('carPlus').addEventListener('click', () => { carPick++; renderCar(); });
 $('carClose').addEventListener('click', () => { showOnly('startOv'); refreshWallet(); });
