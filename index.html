@@ -75,6 +75,12 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 .hero span{font-size:14px;opacity:.92}
 @media(max-height:680px){.keys,.note{display:none}}
 .cpBtn{background:#ff7a3d;color:#fff;box-shadow:0 5px 0 #a83a12}
+.carBtn{background:#e0213b;color:#fff;box-shadow:0 5px 0 #8a0f22}
+.carImg{width:min(220px,56vw)}
+.carPick{display:flex;align-items:center;gap:18px}
+.carPick b{font-weight:400;font-size:40px;min-width:3em;color:var(--acc)}
+.carPick button{width:56px;min-height:56px;padding:0;font-size:30px;line-height:1}
+.carPick button:disabled,#carGoBtn:disabled{opacity:.4;cursor:default}
 /* 난이도 고르기 */
 .diffBox{width:min(380px,92vw)}
 .diffRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:999px;background:rgba(20,13,46,.55)}
@@ -219,6 +225,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
     <div class="row">
       <button id="startBtn">달리기 시작</button>
       <button id="cpBtn" class="cpBtn" hidden>🌋 화산부터 달리기</button>
+      <button id="carBtn" class="carBtn">🚗 자동차 타고 출발</button>
       <button id="storyBtn" class="ghost">이야기 보기</button>
       <button class="ghost rankOpen">랭킹 보기</button>
       <button class="ghost shopOpen">초콜릿 상점</button>
@@ -267,6 +274,15 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
     <div class="shopPrev"><canvas id="prevCv" width="400" height="540"></canvas><div><b id="prevName"></b><p id="prevInfo"></p><div class="row"><button id="prevBtn" hidden></button><button id="prevUp" class="upBtn" hidden></button><button id="prevReset" class="ghost">되돌리기</button></div></div></div>
     <div class="shopTabs" id="shopTabs"></div>
     <div class="shopBox" id="shopList"></div>
+  </div>
+
+  <div class="ov" id="carOv" hidden>
+    <h1>자동차 타고 출발</h1>
+    <img id="carImg" class="carImg" alt="세은이의 빨간 초코 자동차">
+    <p>초콜릿 1,000개마다 5초! 타고 있는 동안에는 장애물이 없어요.</p>
+    <div class="carPick"><button id="carMinus" aria-label="5초 줄이기">−</button><b id="carSec" aria-live="polite">5초</b><button id="carPlus" aria-label="5초 늘리기">+</button></div>
+    <div class="walletTxt" id="carWallet"></div>
+    <div class="row"><button id="carGoBtn"></button><button id="carClose" class="ghost">닫기</button></div>
   </div>
 
   <div class="ov" id="misOv" hidden>
@@ -1863,7 +1879,7 @@ function updatePowers(dt, playing, h){
     if (mode === 'run' && (powerIn -= dt) <= 0){ powerReady = true; powerIn = rnd(20, 30); }
     if (carT > 0){
       carT -= dt; rocketT = Math.max(0.01, carT); P.y = Math.max(0, P.y - 9*dt); P.vy = 0; P.slide = 0;
-      if (portalZ === null) nextEraAt = Math.max(nextEraAt, dist + 160);   // 주행 중에는 보스 · 포털이 끼어들지 않게
+      if (portalZ === null && (volc || carGo || bossPending())) nextEraAt = Math.max(nextEraAt, dist + 160);   // 화산 가는 길에는 포털이, 주행 중에는 보스가 끼어들지 않게
       if (carT > 1.3 && (rocketChocT -= dt) <= 0){ spawnChoc(Math.round(1 + Math.sin(time*1.4)), -45, 0.95, false); rocketChocT = 0.16; }
       if (carGo && carT <= CAR_ARRIVE) arriveVolcano();
       if (carT <= 0){ carT = 0; rocketT = 0; P.y = 0; invT = Math.max(invT, 1.6); podo.visible = dog.st !== 'off'; popup('이제 달리자!', '#ffe2c2', true); }
@@ -2837,7 +2853,7 @@ function reset(cp){
   applyTheme(0, false);
   for (let z = 0; z > CFG.spawnZ; z -= 7) spawnDeco(z);
 }
-function showOnly(id){ ['startOv','storyOv','overOv','pauseOv','quizOv','rankOv','shopOv','misOv'].forEach(k => $(k).hidden = k !== id); }
+function showOnly(id){ ['startOv','storyOv','overOv','pauseOv','quizOv','rankOv','shopOv','misOv','carOv'].forEach(k => $(k).hidden = k !== id); }
 
 /* 체크포인트: 세은이와 포도가 초코 자동차를 타고 화산으로 달려가요
    carT 남은 주행 시간(초). 주행 중에는 rocketT를 함께 채워 빠르고 부딪히지 않지만, 하늘이 아니라 길 위를 달려요 */
@@ -2857,8 +2873,26 @@ function drawCar(g){
   box(4, 172, 252, 16, 8, '#7a4a2a');   // 초콜릿 범퍼
 }
 const carSprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent:true, alphaTest:0.05 })); carSprite.center.set(0.5, 0); carSprite.scale.set(CAR_W, CAR_H, 1); carSprite.visible = false; scene.add(carSprite);
+function getCarTex(){
+  if (carTex) return carTex;
+  const [c, g] = canvas(260, 210), tx = new THREE.CanvasTexture(c), draw = () => { g.clearRect(0, 0, 260, 210); drawCar(g); tx.needsUpdate = true; };
+  draw(); if (document.fonts) document.fonts.ready.then(draw);
+  carTex = carSprite.material.map = tx; carSprite.material.needsUpdate = true; return tx;
+}
+// 초콜릿으로 처음부터 자동차 타기: CAR_PRICE개마다 CAR_SEC초, 한 판에 최대 CAR_MAX번 묶음
+const CAR_PRICE = 1000, CAR_SEC = 5, CAR_MAX = 12;
+let carBuy = 0, carPick = 1;   // carBuy: 다음 출발 때 쓸 묶음 수
+function renderCar(){
+  const most = Math.min(CAR_MAX, Math.floor(wallet/CAR_PRICE)); carPick = Math.max(1, Math.min(carPick, Math.max(1, most)));
+  $('carWallet').textContent = walletText(); $('carSec').textContent = carPick*CAR_SEC + '초';
+  $('carMinus').disabled = carPick <= 1; $('carPlus').disabled = carPick >= most;
+  $('carGoBtn').disabled = most < 1; $('carGoBtn').textContent = most < 1 ? `초콜릿 ${(CAR_PRICE - wallet).toLocaleString()}개 부족` : `🍫 ${(carPick*CAR_PRICE).toLocaleString()} 쓰고 출발`;
+}
+function openCar(){
+  carPick = 1; const c = document.createElement('canvas'), g = c.getContext('2d'), w = 168*FR.v.userData.aspect; c.width = 260; c.height = 226;   // 세은이 + 포도가 탄 자동차 그림
+  g.drawImage(FR.v.image, 77 - w/2, 10, w, 168); g.drawImage(getCarTex().image, 0, 16, 260, 210); $('carImg').src = c.toDataURL(); showOnly('carOv'); renderCar(); }
 function startCar(sec, go){
-  if (!carTex){ const [c, g] = canvas(260, 210), tx = new THREE.CanvasTexture(c), draw = () => { g.clearRect(0, 0, 260, 210); drawCar(g); tx.needsUpdate = true; }; draw(); if (document.fonts) document.fonts.ready.then(draw); carTex = carSprite.material.map = tx; carSprite.material.needsUpdate = true; }
+  getCarTex();
   for (let i = active.length - 1; i >= 0; i--) if (['obs', 'gate', 'power'].includes(active[i].userData.kind)) release(i);
   curGate = null; carT = rocketT = sec; carGo = go; carZ = 0; carHonk = 0.5; rocketChocT = 0.4; P.vy = 0; P.slide = 0; slideQ = false; jumpBuf = 0; boostKick = 1; buzz(120);
   tone(90, 260, 0.9, 'sawtooth', 0.09); tone(180, 420, 0.9, 'square', 0.03);   // 부르릉
@@ -2897,6 +2931,11 @@ function start(cp){
   $('hud').hidden = false; $('pauseBtn').hidden = false; podoJoin();
   applyTheme(0, true); SFX.caw();
   musicEra(0); musicStart(true);
+  if (!cp && carBuy > 0 && wallet >= carBuy*CAR_PRICE){   // 초콜릿을 내고 자동차로 출발
+    wallet -= carBuy*CAR_PRICE; saveWallet(); startCar(carBuy*CAR_SEC, false); sayOn(seeunSay, '부릉부릉 출발!');
+    showBanner('🚗 초코 자동차 출발!', `${carBuy*CAR_SEC}초 동안 장애물 걱정 없이 달려요`);
+  }
+  carBuy = 0;
   if (cp){ startCar(3.5, false); sayOn(seeunSay, '화산으로 부릉부릉!'); }
   if (cp) showBanner('🌋 초코 화산', `체크포인트에서 다시 출발! ${CP_SCORE.toLocaleString()}점부터 시작해요`);
   if (has('acc', 'helmet')){ shieldT = 10; popup('🪖 안전모 방패!', '#38c9ff'); }
@@ -3091,7 +3130,7 @@ addEventListener('keydown', e => {
   if (m && state === 'play'){ e.preventDefault(); if (!e.repeat) act(m); }
   if (state === 'play' && !e.repeat){ if (e.code === 'KeyE') useUlt(); else if (e.code === 'KeyF') useWeapon(); }
   if (state === 'quiz'){ if (/^[0-9]$/.test(e.key)) quizKey(e.key); else if (e.key === 'Backspace') quizKey('del'); else if (e.key === 'Enter') quizKey('ok'); e.preventDefault(); return; }
-  if (e.key === 'Enter' && (state === 'ready' || state === 'over') && $('storyOv').hidden) state === 'over' ? restart() : start();
+  if (e.key === 'Enter' && (state === 'ready' || state === 'over') && $('storyOv').hidden && $('carOv').hidden) state === 'over' ? restart() : start();
   if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') setPause(state === 'play');
 });
 // 스와이프
@@ -3241,6 +3280,11 @@ $('rankName').addEventListener('keydown', e => { e.stopPropagation(); if (e.key 
 document.querySelectorAll('.rankOpen').forEach(b => b.addEventListener('click', openRank));
 $('rankClose').addEventListener('click', () => showOnly($('rankOv').dataset.back || 'startOv'));
 $('againBtn').addEventListener('click', restart);
+$('carBtn').addEventListener('click', openCar);
+$('carMinus').addEventListener('click', () => { carPick--; renderCar(); }); $('carPlus').addEventListener('click', () => { carPick++; renderCar(); });
+$('carClose').addEventListener('click', () => { showOnly('startOv'); refreshWallet(); });
+$('carGoBtn').addEventListener('click', () => { if (wallet < carPick*CAR_PRICE) return; carBuy = carPick; start(); });
+['carBtn', 'carOv'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }));   // 버튼을 누른 Enter가 그냥 출발로 이어지지 않게
 $('cpBtn').addEventListener('click', () => start(true)); $('cpBtn').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
 function goHome(){ musicStop(); $('banner').style.opacity = 0; state = 'ready'; reset(); showOnly('startOv'); $('hud').hidden = $('pauseBtn').hidden = true; showCp(); restore(); refreshWallet(); }
 $('homeBtn').addEventListener('click', goHome);
