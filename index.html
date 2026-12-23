@@ -357,11 +357,11 @@ const THEMES = [
   { key:'future', name:'미래 도시', line:'로봇들이 초콜릿을 연료로 쓰기 전에 되찾자!',
     skyTop:0x2f7cff, skyBot:0xc4ecff, hemiS:0xffffff, hemiG:0x9aa8d0, sun:0xffffff, sunI:1.05, side:0x9fb4e0, curb:0x22c8f0, curbE:0.5, cloud:0xffffff, dust:'#bfe9ff', portal:0x7cff6b },
 ];
-// 체크포인트: 점수가 CP_SCORE에 닿으면 로켓을 타고 뒤에 보이던 화산으로! 그 난이도는 다음부터 화산에서 CP_SCORE점으로 다시 달릴 수 있어요
+// 체크포인트: 점수가 CP_SCORE에 닿으면 로켓을 타고 뒤에 보이던 화산으로! 보통 · 어려움은 다음부터 화산에서 CP_SCORE점으로 다시 달릴 수 있어요
 const CP_SCORE = 100000;
 const VOLC = { key:'volcano', name:'초코 화산', line:'용암이 부글부글! 뜨거운 초콜릿을 구해 줘!',
   skyTop:0x4a1c4e, skyBot:0xff9a5c, hemiS:0xffd9c0, hemiG:0x8a4a3a, sun:0xffb478, sunI:1.0, side:0x5a3a3a, curb:0xff6a2a, curbE:0.7, cloud:0x9a6a72, dust:'#ffb070', portal:0xff5a2a };
-let volc = false, cpBase = 0, cpGot = {};   // volc 화산에서 달리는 중 · cpBase 화산에서 시작한 판의 시작 점수 · cpGot 난이도별 도착 기록
+let volc = false, cpBase = 0, cpGot = {};   // volc 화산에서 달리는 중 · cpBase 화산에서 시작한 판의 시작 점수 · cpGot 난이도별 도착 기록 (쉬움은 체크포인트 없음)
 try { const c = JSON.parse(localStorage.getItem('tr_cp') || '{}'); if (c && typeof c === 'object') cpGot = c; } catch(e){}
 const themeOf = era => volc ? VOLC : THEMES[((era % THEMES.length) + THEMES.length) % THEMES.length];
 
@@ -779,7 +779,7 @@ try {
 } catch(e){}
 // 테스트 게임(Claude 링크)만: 이 값을 바꿔 올리면 다음에 열 때 한 번 강화(무기 · 파워업)가 0단계로 돌아가요. 산 물건은 남아요
 const TEST_HOST = /(^|\.)claude(usercontent)?\.(ai|com)$/.test(location.hostname), TEST_UP_RESET = '2026-12-23-1';
-if (TEST_HOST) cpGot = { easy:1, normal:1, hard:1 };   // 테스트 게임은 모든 난이도에서 화산(100,000점)부터 바로 출발할 수 있어요
+if (TEST_HOST) cpGot = { normal:1, hard:1 };   // 테스트 게임은 보통 · 어려움에서 화산(100,000점)부터 바로 출발할 수 있어요
 try {
   if (TEST_HOST && localStorage.getItem('tr_test_up_reset') !== TEST_UP_RESET){
     UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0, w:{} };
@@ -2819,16 +2819,18 @@ function showOnly(id){ ['startOv','storyOv','overOv','pauseOv','quizOv','rankOv'
 
 // 체크포인트 도착: 남은 장애물을 치우고 로켓으로 화산까지 날아가요
 function enterVolcano(){
-  volc = true; cpGot[diff] = 1; try { localStorage.setItem('tr_cp', JSON.stringify(cpGot)); } catch(e){}
+  volc = true; if (diff !== 'easy'){ cpGot[diff] = 1; try { localStorage.setItem('tr_cp', JSON.stringify(cpGot)); } catch(e){} }
   for (let i = active.length - 1; i >= 0; i--) if (['obs', 'gate'].includes(active[i].userData.kind)) release(i);
   curGate = null; rocketT = Math.max(rocketT, 5); rocketChocT = 0.4; P.slide = 0; slideQ = false; jumpBuf = 0; boostKick = 1; shake = 0.6; buzz(200);
   applyTheme(eraIdx, true); SFX.portal(); SFX.win(); sayOn(seeunSay, '우와, 화산이다!');
-  showBanner('🚩 체크포인트! 초코 화산', '로켓 타고 화산으로 슝! 이제 여기서부터 다시 달릴 수 있어요');
+  showBanner(diff === 'easy' ? '🌋 초코 화산 도착!' : '🚩 체크포인트! 초코 화산', diff === 'easy' ? '로켓 타고 화산으로 슝!' : '로켓 타고 화산으로 슝! 이제 여기서부터 다시 달릴 수 있어요');
 }
-function showCp(){ $('cpBtn').hidden = !cpGot[diff]; }   // 첫 화면의 '화산부터 달리기'는 도착해 본 난이도에서만
-const restart = () => start(volc && !!cpGot[diff]);
+// '화산부터 달리기'는 보통 · 어려움에만 있어요. 둘 중 하나에서 도착하면 둘 다 열려요
+const cpOpen = () => diff !== 'easy' && !!(cpGot.normal || cpGot.hard);
+function showCp(){ $('cpBtn').hidden = !cpOpen(); }
+const restart = () => start(volc && cpOpen());
 function start(cp){
-  cp = cp === true; audioOn();
+  cp = cp === true && cpOpen(); audioOn();
   if (!storySeen){ openStory(true); return; }
   reset(cp); state = 'play'; showOnly(null);
   $('hud').hidden = false; $('pauseBtn').hidden = false; podoJoin();
@@ -2955,7 +2957,7 @@ function finishGame(type){
     $('tip').textContent = tip;
     $('misDone').textContent = misGot.length ? '미션 완료! ' + misGot.join(' · ') : ''; refreshWallet();
     lastRun = { score, dist:Math.floor(dist), boss:bossNo, saved:false };
-    $('againBtn').textContent = volc ? '🌋 화산에서 다시 달리기' : '다시 쫓아가기';
+    $('againBtn').textContent = volc && cpOpen() ? '🌋 화산에서 다시 달리기' : '다시 쫓아가기';
     const noRank = cpBase > 0 && !isBest;
     $('rankReg').hidden = score <= 0 || noRank; rankHomeNote($('rankMsg'), noRank ? '화산에서 시작한 판은 최고 기록을 넘으면 랭킹에 등록할 수 있어요.' : RANK_BLOCKED ? '이 주소에서는 기록이 이 기기에만 저장돼요.' : ''); $('rankSave').disabled = false; $('rankName').value = rankNameSaved;
     showOnly('overOv'); $('pauseBtn').hidden = true;
