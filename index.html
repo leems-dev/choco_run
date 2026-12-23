@@ -230,7 +230,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
       <b>대왕 초콜릿 (E)</b><span>초콜릿 60개를 먹으면 궁극기! 장애물 싹쓸이</span>
       <b>무기 (F)</b><span>상점에서 사면 먹깨비와 싸울 때 발사!</span>
       <b>탈것</b><span>상점에서 사서 타면 더 빨리 달려요 (거리 점수도 쑥쑥)</span>
-      <b>3 · 6 · 9장 끝</b><span>보스 먹깨비 등장! 초코 폭탄을 주워 맞히기</span>
+      <b>3 · 6 · 9장 끝</b><span>보스 먹깨비 등장(어려움은 저팔계)! 초코 폭탄을 주워 맞히기</span>
     </div>
     <div class="row"><button class="ghost musicT">음악 켬</button><button class="ghost sfxT">효과음 켬</button></div>
   </div>
@@ -329,10 +329,13 @@ const CFG = {
 const DIFF = {
   easy:   { name:'쉬움',   info:'천천히 달리고 장애물과 먹깨비가 약해요 · 점수 ×0.7', spd:0.8, gap:1.25, one:0.25,  three:0,   special:0.5, grace:0.1, bossHp:0.7, bossIv:1.35, warn:1.3,  score:0.7 },
   normal: { name:'보통',   info:'기본 속도와 장애물이에요 · 점수 ×1',                 spd:1,   gap:1,    one:0,     three:1,   special:1,   grace:0,   bossHp:1,   bossIv:1,    warn:1,    score:1 },
-  hard:   { name:'어려움', info:'훨씬 빠르고 장애물이 많고 먹깨비가 세요 · 점수 ×1.5', spd:1.2, gap:0.88, one:-0.15, three:1.4, special:1.3, grace:0,   bossHp:1.3, bossIv:0.8,  warn:0.85, score:1.5 },
+  hard:   { name:'어려움', info:'훨씬 빠르고, 먹깨비 대신 더 센 저팔계가 나와요 · 점수 ×1.5', spd:1.2, gap:0.88, one:-0.15, three:1.4, special:1.3, grace:0,   bossHp:1.3, bossIv:0.8,  warn:0.85, score:1.5, pal:true },
 };
 let diff = 'normal'; try { const d = localStorage.getItem('tr_diff'); if (Object.keys(DIFF).includes(d)) diff = d; } catch(e){}
 let DF = DIFF[diff];
+// pal: 먹깨비 대신 저팔계가 나와요 (저팔계의 체력 · 공격 간격은 아래 PAL 값)
+const PAL = { name:'저팔계', full:'저팔계 용우', size:1.15, dash:58, rageAt:0.5 };
+const bossName = () => DF.pal ? PAL.name : '먹깨비';
 
 /* ================= 스토리 ================= */
 const STORY = [
@@ -1223,7 +1226,7 @@ function applyTheme(era, announce){
     $('flash').style.transition = 'none'; $('flash').style.opacity = 0.9;
     requestAnimationFrame(() => { $('flash').style.transition = ''; $('flash').style.opacity = 0; });
     $('bannerT').textContent = `${era+1}장 · ${t.name}`;
-    $('bannerS').textContent = (era >= THEMES.length ? `${Math.floor(era/THEMES.length)+1}회차! 까마귀가 더 깊은 시간 속으로 도망친다!` : t.line) + (isBossStage(era) ? '  이번 장 끝에는 먹깨비가 기다려요!' : '');
+    $('bannerS').textContent = (era >= THEMES.length ? `${Math.floor(era/THEMES.length)+1}회차! 까마귀가 더 깊은 시간 속으로 도망친다!` : t.line) + (isBossStage(era) ? '  이번 장 끝에는 ' + bossName() + '가 기다려요!' : '');
     $('banner').style.opacity = 1;
     clearTimeout(applyTheme.tm); applyTheme.tm = setTimeout(() => $('banner').style.opacity = 0, 2600);
   }
@@ -1431,9 +1434,52 @@ function drawBoss(g, pose){
     fang(112, 168);
   }
 }
+/* 저팔계: 큰 귀와 엄니, 금테 머리띠, 염주, 쇠스랑을 든 힘센 돼지 장수 */
+function drawPal(g, pose){
+  g.lineJoin = g.lineCap = 'round';
+  const SK = '#f5b0a6', DK = '#e58c86', ROBE = '#2f3a78', GOLD = '#ffc93c', FUR = '#3a2a33';
+  const shape = (f, fill, w = 4) => { g.beginPath(); f(); g.closePath(); g.fillStyle = fill; g.fill(); if (w){ g.strokeStyle = OUT; g.lineWidth = w; g.stroke(); } };
+  const dot = (x, y, r, fill, w = 3) => shape(() => g.arc(x, y, r, 0, 7), fill, w);
+  // 몸: 남색 도포, 금색 깃
+  shape(() => { g.moveTo(62, 186); g.quadraticCurveTo(24, 204, 20, 258); g.lineTo(220, 258); g.quadraticCurveTo(216, 204, 178, 186); }, ROBE);
+  shape(() => { g.moveTo(88, 182); g.lineTo(120, 236); g.lineTo(152, 182); }, SK, 3);
+  g.strokeStyle = OUT; g.lineWidth = 15; g.beginPath(); g.moveTo(84, 184); g.lineTo(120, 244); g.lineTo(156, 184); g.stroke();
+  g.strokeStyle = GOLD; g.lineWidth = 9; g.stroke();
+  for (let i = 0; i < 9; i++){ const a = Math.PI*(0.08 + 0.84*i/8); dot(120 + Math.cos(a)*56, 186 + Math.sin(a)*32, 8, i === 4 ? GOLD : '#b5472f', 2.5); }
+  dot(206, pose === 'throw' ? 186 : 214, 16, SK);
+  // 귀
+  [-1, 1].forEach(d => { const X = x => 120 + d*x;
+    shape(() => { g.moveTo(X(48), 62); g.quadraticCurveTo(X(82), 12, X(110), 40); g.quadraticCurveTo(X(112), 84, X(78), 104); }, SK);
+    shape(() => { g.moveTo(X(66), 64); g.quadraticCurveTo(X(84), 34, X(98), 48); g.quadraticCurveTo(X(98), 76, X(78), 90); }, DK, 0); });
+  // 머리카락 · 얼굴
+  shape(() => { g.moveTo(96, 40); g.lineTo(88, 12); g.lineTo(108, 24); g.lineTo(120, 2); g.lineTo(132, 24); g.lineTo(152, 12); g.lineTo(144, 40); }, FUR);
+  shape(() => g.ellipse(120, 114, 80, 76, 0, 0, 7), SK);
+  // 금테 머리띠
+  g.save(); g.beginPath(); g.ellipse(120, 114, 80, 76, 0, 0, 7); g.clip();
+  g.lineWidth = 20; g.strokeStyle = OUT; g.beginPath(); g.moveTo(34, 78); g.quadraticCurveTo(120, 48, 206, 78); g.stroke(); g.lineWidth = 13; g.strokeStyle = GOLD; g.stroke(); g.restore();
+  dot(120, 62, 12, '#ff4d5e'); dot(116, 58, 3, '#fff', 0);
+  // 눈
+  g.strokeStyle = OUT; g.lineWidth = 5;
+  if (pose === 'hurt') [[76,104,94,113,76,122],[164,104,146,113,164,122]].forEach(([a,b,c,d,e,f]) => { g.beginPath(); g.moveTo(a,b); g.lineTo(c,d); g.lineTo(e,f); g.stroke(); });
+  else if (pose === 'dizzy'){ g.lineWidth = 3; [84, 156].forEach(x => { g.beginPath(); for (let t = 0; t < 4*Math.PI; t += 0.3) g.lineTo(x + Math.cos(t)*t*1.1, 112 + Math.sin(t)*t*1.1); g.stroke(); }); }
+  else [84, 156].forEach(x => { shape(() => g.ellipse(x, 113, 14, 12, 0, 0, 7), '#fff', 3); dot(x + (x < 120 ? 3 : -3), 114, 6.5, pose === 'throw' ? '#c81e3a' : '#2b1d5c', 0); dot(x + (x < 120 ? 5 : -1), 111, 2, '#fff', 0); });
+  if (pose !== 'dizzy'){ g.strokeStyle = FUR; g.lineWidth = 10; const k = pose === 'throw' ? 6 : 0; g.beginPath(); g.moveTo(62, 90 - k); g.lineTo(102, 104 + k/2); g.moveTo(178, 90 - k); g.lineTo(138, 104 + k/2); g.stroke(); }
+  // 입 · 엄니 · 코
+  if (pose === 'hurt') shape(() => g.ellipse(120, 176, 14, 9, 0, 0, 7), '#7a1f2a', 3);
+  else if (pose === 'dizzy'){ g.strokeStyle = OUT; g.lineWidth = 4; g.beginPath(); for (let x = 92; x <= 148; x += 2) g.lineTo(x, 172 + Math.sin(x*0.5)*3); g.stroke(); }
+  else shape(() => { g.moveTo(80, 158); g.quadraticCurveTo(120, 168, 160, 158); g.quadraticCurveTo(156, pose === 'idle' ? 180 : 196, 120, pose === 'idle' ? 182 : 198); g.quadraticCurveTo(84, pose === 'idle' ? 180 : 196, 80, 158); }, '#7a1f2a', 3.5);
+  [-1, 1].forEach(d => shape(() => { g.moveTo(120 + d*26, 172); g.quadraticCurveTo(120 + d*48, 164, 120 + d*48, 134); g.quadraticCurveTo(120 + d*62, 164, 120 + d*42, 180); }, '#fffbe8', 3));
+  shape(() => g.ellipse(120, 142, 30, 22, 0, 0, 7), DK); [109, 131].forEach(x => shape(() => g.ellipse(x, 142, 5.5, 9, 0, 0, 7), '#8a3a46', 0));
+  g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 4; g.beginPath(); g.arc(120, 142, 23, Math.PI*1.2, Math.PI*1.45); g.stroke();
+  // 쇠스랑 (맨 앞) · 잡은 손
+  g.save(); g.translate(32, pose === 'throw' ? 188 : 212); if (pose === 'throw') g.rotate(0.12);
+  shape(() => g.rect(-5, -140, 10, 196), '#8a4a24', 3.5); shape(() => g.rect(-26, -154, 52, 16), GOLD, 3.5);
+  for (let i = 0; i < 5; i++) shape(() => { const x = -21 + i*10.5; g.moveTo(x - 4.5, -154); g.lineTo(x, -184); g.lineTo(x + 4.5, -154); }, '#e8edf5', 2.5);
+  g.restore(); dot(34, pose === 'throw' ? 196 : 214, 16, SK);
+}
 const BOSS_H = 7.2, BOSS_W = BOSS_H * 240/260;
-const BF = {};
-['idle','chomp','throw','hurt','dizzy'].forEach(p => { const [c, g] = canvas(240, 260); drawBoss(g, p); BF[p] = new THREE.CanvasTexture(c); });
+const BF = {}, PF = {};
+['idle','chomp','throw','hurt','dizzy'].forEach(p => { const [c, g] = canvas(240, 260); drawBoss(g, p); BF[p] = new THREE.CanvasTexture(c); const [c2, g2] = canvas(240, 260); drawPal(g2, p); PF[p] = new THREE.CanvasTexture(c2); });
 const boss = new THREE.Sprite(new THREE.SpriteMaterial({ map:BF.idle, transparent:true, fog:false, alphaTest:0.05 }));
 boss.center.set(0.5, 0); boss.scale.set(BOSS_W, BOSS_H, 1); boss.visible = false; scene.add(boss);
 
@@ -1512,6 +1558,11 @@ const BOSS_TALK = [
   { who:'내레이션', c:'#ffd23f', t:"빨간 ⚠ 표시가 붙은 가시 공격은 피하고, 초록색 '잡아!'가 붙은 금빛 초코 폭탄은 주워요. 주운 폭탄은 먹깨비에게 날아가요!" },
 ];
 
+const PAL_TALK = [
+  { who:'저팔계 용우', c:'#ffb3a8', t:"크하하! 어려운 길까지 달려오다니 제법인걸? 하지만 이 몸, 저팔계 용우를 이길 순 없을걸!" },
+  { who:'세은', c:'#7fb2ff', t:"초콜릿은 내가 지킬 거야! 포도야, 준비됐지?" },
+  { who:'내레이션', c:'#ffd23f', t:"쇠스랑 공격은 빨간 줄이 없는 레인으로 피하고, 쿵! 하고 지진이 오면 점프! 초록 '잡아!' 폭탄은 꼭 주워요." },
+];
 // 초코 폭탄 (주우면 먹깨비에게 날아감)
 function buildBomb(){
   const g = new THREE.Group();
@@ -1550,24 +1601,24 @@ function spawnPortal(z){
   p.position.set(0, 0, z); portalZ = z;
 }
 function startBoss(){
-  bossAct = null; rage = false; specialCD = bossNo === 0 ? 14 : 10; laneStrip.visible = false; boss.material.color.setHex(0xffffff);
-  mode = 'boss'; bossMax = Math.round((bossNo === 0 ? 30 : Math.min(40, 34 + bossNo*2))*DF.bossHp); bossHP = bossMax;
+  bossAct = null; rage = false; specialCD = DF.pal ? 6 : bossNo === 0 ? 14 : 10; laneStrip.visible = false; boss.material.color.setHex(0xffffff);
+  mode = 'boss'; bossMax = DF.pal ? Math.min(80, 55 + bossNo*8) : Math.round((bossNo === 0 ? 30 : Math.min(40, 34 + bossNo*2))*DF.bossHp); bossHP = bossMax;
   bossAtk = 2.4; bombDone = false; wpCD = 1.5; bossPose = 'idle'; bossPoseT = 0;
-  boss.visible = true; boss.material.rotation = 0; boss.scale.set(BOSS_W, BOSS_H, 1);
-  boss.position.set(0, 0, -95);
+  boss.visible = true; boss.material.rotation = 0; { const k = DF.pal ? PAL.size : 1; boss.scale.set(BOSS_W*k, BOSS_H*k, 1); }
+  boss.position.set(0, 0, -95); $('bossHud').querySelector('b').textContent = DF.pal ? PAL.full : '먹깨비';
   $('bossHud').hidden = false; updateBossHud();
   mStyle = STYLES.boss;
-  showBanner(bossNo === 0 ? '보스 등장! 먹깨비' : `먹깨비가 돌아왔다! (${bossNo + 1}번째)`, '빨간 ⚠ 가시는 피하고, 초록 \'잡아!\' 초코 폭탄은 줍자!');
+  showBanner(bossNo === 0 ? `보스 등장! ${DF.pal ? PAL.full : '먹깨비'}` : `${bossName()}가 돌아왔다! (${bossNo + 1}번째)`, DF.pal ? '빨간 줄은 피하고, 지진은 점프! 초록 \'잡아!\' 폭탄은 줍자!' : '빨간 ⚠ 가시는 피하고, 초록 \'잡아!\' 초코 폭탄은 줍자!');
   SFX.bossIn();
-  let seen = false; try { seen = localStorage.getItem('tr_boss') === '1'; } catch(e){}
+  let seen = false; const seenKey = DF.pal ? 'tr_boss_pal' : 'tr_boss'; try { seen = localStorage.getItem(seenKey) === '1'; } catch(e){}
   if (!seen){
-    try { localStorage.setItem('tr_boss', '1'); } catch(e){}
+    try { localStorage.setItem(seenKey, '1'); } catch(e){}
     boss.position.z = CFG.bossZ; state = 'dialog';
-    openDialog(BOSS_TALK, () => { state = 'play'; showOnly(null); last = performance.now(); });
+    openDialog(DF.pal ? PAL_TALK : BOSS_TALK, () => { state = 'play'; showOnly(null); last = performance.now(); });
   }
 }
 function bossAttack(){
-  const list = bossNo === 0 ? BOSS_EASY.map(p => [0, p]) : BOSS_PATTERNS.filter(p => p[0] <= bossNo && (p[1].includes(null) || bossNo >= 3));
+  const list = DF.pal ? BOSS_PATTERNS.filter(p => p[0] <= bossNo + 1) : bossNo === 0 ? BOSS_EASY.map(p => [0, p]) : BOSS_PATTERNS.filter(p => p[0] <= bossNo && (p[1].includes(null) || bossNo >= 3));
   const pat = list[Math.random()*list.length|0][1].slice().sort(() => Math.random() - 0.5);
   pat.forEach((t, l) => {
     if (!t) return;
@@ -1590,7 +1641,7 @@ function bossHit(n = 1){
 }
 function bossDefeated(){
   mode = 'bossOut'; bossOutT = 0; bossNo++; RUN.boss++; bossAct = null; laneStrip.visible = false;
-  const add = 300 * bossNo; bonus += add;
+  const add = (DF.pal ? 500 : 300) * bossNo; bonus += add;
   for (let i = active.length - 1; i >= 0; i--){
     const o = active[i];
     if (String(o.userData.key).startsWith('boss_') && o.position.z < -3){ burst(o.position.x, 1, o.position.z, [0xffffff, 0xff7fb0], 6); release(i); }
@@ -1598,7 +1649,7 @@ function bossDefeated(){
   [0, 1, 2].forEach(l => spawnChocLine(l, -14 - l*5, 5, false));
   spawnChoc(1, -36, 0.95, true);
   $('bossHud').hidden = true;
-  showBanner('먹깨비를 물리쳤다!', `먹깨비: "으앙~ 다음엔 꼭 다 먹을 거야!"  보너스 +${add}점`);
+  showBanner(`${bossName()}를 물리쳤다!`, `${DF.pal ? '저팔계 용우: "으윽, 대단한걸! 다음엔 안 봐준다!"' : '먹깨비: "으앙~ 다음엔 꼭 다 먹을 거야!"'}  보너스 +${add}점`);
   SFX.win(); musicEra(eraIdx);
 }
 function updateBoss(dt, playing){
@@ -1612,8 +1663,8 @@ function updateBoss(dt, playing){
     boss.position.y = Math.abs(Math.sin(time*(rage ? 7 : 4)))*0.25;
     boss.material.color.setHex(rage ? 0xffbcbc : 0xffffff);
     if (playing){
-      const iv = DF.bossIv*(bossNo === 0 ? 4.0 : Math.max(2.0, (3.0 - 0.12*bossNo) * (rage ? 0.92 : 1)));
-      if (!rage && bossHP <= bossMax*0.4){ rage = true; popup(bossNo === 0 ? '먹깨비가 화났어요!' : '먹깨비가 화났어요! 더 빨라져요!', '#ff5a6e', true); SFX.bossIn(); }
+      const iv = DF.pal ? Math.max(1.9, 2.7 - 0.12*bossNo)*(rage ? 0.85 : 1) : DF.bossIv*(bossNo === 0 ? 4.0 : Math.max(2.0, (3.0 - 0.12*bossNo) * (rage ? 0.92 : 1)));
+      if (!rage && bossHP <= bossMax*(DF.pal ? PAL.rageAt : 0.4)){ rage = true; popup(`${bossName()}가 화났어요!` + (bossNo === 0 && !DF.pal ? '' : ' 더 빨라져요!'), '#ff5a6e', true); SFX.bossIn(); }
       if (bossAct) runBossAct(dt, iv);
       else if ((specialCD -= dt) <= 0 && bossAtk > 0.9) startBossAct();
       else {
@@ -1626,7 +1677,7 @@ function updateBoss(dt, playing){
   } else if (mode === 'bossOut' && playing){
     bossOutT += dt;
     boss.material.rotation += dt*10; boss.position.y += dt*6;
-    const k = Math.max(0.01, 1 - bossOutT/1.4); boss.scale.set(BOSS_W*k, BOSS_H*k, 1);
+    const k = Math.max(0.01, 1 - bossOutT/1.4); { const q = DF.pal ? k*PAL.size : k; boss.scale.set(BOSS_W*q, BOSS_H*q, 1); }
     if (bossOutT > 1.4){ boss.visible = false; bossTag.visible = false; }
     if (bossOutT > 1.8){ mode = 'bonus'; bonusT = 10; rainT = 0; bossDone = true; showBanner('🍫 보너스 타임! 🍫', '10초 동안 하늘에서 초콜릿 비가 쏟아져요!'); SFX.gold(); tintFlash('#ffd23f'); sayOn(seeunSay, '와! 초콜릿 비다!'); }
   } else if (mode === 'bonus' && playing){
@@ -1642,9 +1693,10 @@ function updateBoss(dt, playing){
     bonusSec = sec;
     if (bonusT <= 0){ mode = 'run'; nextEraAt = dist + 75; spawnPortal(-75); popup('보너스 끝! 다시 출발~', '#9fe8ff'); }
   }
+  palFx();
   bossPoseT -= dt;
   const pose = mode === 'bossOut' ? 'dizzy' : bossPoseT > 0 ? bossPose : ((time*2.5|0) % 2 ? 'idle' : 'chomp');
-  if (boss.material.map !== BF[pose]) boss.material.map = BF[pose];
+  const F = DF.pal ? PF : BF; if (boss.material.map !== F[pose]) boss.material.map = F[pose];
   bossTag.position.set(boss.position.x, boss.position.y + boss.scale.y + 0.1, boss.position.z);
   for (let i = shots.length - 1; i >= 0; i--){
     const s = shots[i]; s.t += dt/0.45; const k = Math.min(1, s.t);
@@ -1877,7 +1929,68 @@ function updateSpecial(o, u, dt){
 /* ---------- 보스 필살기: 돌진 · 가시 소나기, 체력이 줄면 분노 ---------- */
 const laneStrip = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 34), new THREE.MeshBasicMaterial({ color:0xff2d4a, transparent:true, opacity:0.4, depthWrite:false }));
 laneStrip.rotation.x = -Math.PI/2; laneStrip.position.set(0, 0.05, -12); laneStrip.visible = false; scene.add(laneStrip);
+// 저팔계 전용: 쇠스랑 내려찍기(안전한 레인은 하나) · 쿵쿵 지진(점프) · 연속 돌진
+const laneStrip2 = laneStrip.clone(); laneStrip2.visible = false; scene.add(laneStrip2);
+const rakes = (() => {
+  const [c, g] = canvas(128, 160); g.strokeStyle = OUT; g.lineWidth = 5; g.lineJoin = 'round';
+  const poly = (pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); g.fill(); g.stroke(); };
+  poly([[57, 4], [71, 4], [71, 92], [57, 92]], '#8a4a24'); for (let i = 0; i < 5; i++) poly([[10 + i*24, 104], [18 + i*24, 156], [26 + i*24, 104]], '#e8edf5'); poly([[4, 84], [124, 84], [124, 108], [4, 108]], '#ffc93c');
+  const map = new THREE.CanvasTexture(c);
+  return [0, 1].map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent:true, fog:false })); s.center.set(0.5, 0); s.scale.set(2.4, 3, 1); s.visible = false; scene.add(s); return s; });
+})();
+function palFx(){   // 쇠스랑과 두 번째 빨간 줄은 공격 중일 때만 보여요
+  const a = mode === 'boss' && bossAct && bossAct.k === 'rake' ? bossAct : null;
+  laneStrip2.visible = !!a && a.t > 0; if (a) laneStrip.visible = a.t > 0;
+  rakes.forEach((s, i) => { s.visible = !!a; if (a) s.position.set(CFG.lanes[a.lanes[i]], a.t > 0.15 ? 5 + Math.sin(time*20)*0.12 : Math.max(0, a.t/0.15*5), -0.6); });
+}
+function buildWave(){
+  const g = new THREE.Group(), n = new THREE.Group(); g.add(n);
+  for (let i = 0; i < 11; i++){ const c = mesh(new THREE.ConeGeometry(0.42, i % 2 ? 0.62 : 0.8, 5), mat(i % 2 ? 0xb5472f : 0xe0213b, 0.3), -3.3 + i*0.66, 0.35, 0, false); g.add(c); }
+  floorMark(g, DANGER_FLOOR, 7.2, 1.8);
+  Object.assign(g.userData, { kind:'obs', type:'low', wide:true, roll:9, rock:n }); return g;
+}
+function aimRake(a){
+  const safe = [0, 1, 2].filter(l => l !== P.lane)[Math.random()*2|0]; a.lanes = [0, 1, 2].filter(l => l !== safe);   // 지금 있는 레인은 항상 위험
+  a.t = a.first ? 1.45 : 1.15; a.first = false; a.done = false;
+  laneStrip.position.x = CFG.lanes[a.lanes[0]]; laneStrip2.position.x = CFG.lanes[a.lanes[1]];
+  popup('쇠스랑! 안전한 레인으로!', '#ff5a6e', true); tone(700, 350, 0.2, 'square', 0.06); tone(700, 350, 0.2, 'square', 0.06, 0.25);
+}
+const nextCD = () => DF.pal ? rnd(6, 9) : bossNo === 0 ? rnd(16, 20) : Math.max(9, rnd(11, 14) - bossNo*0.4);
+function startPalAct(){
+  const kinds = ['rake', 'quake', 'double']; if (bossNo >= 1) kinds.push('rain');
+  const k = kinds[Math.random()*kinds.length|0];
+  if (k === 'rake'){ bossAct = { k, n:rage ? 3 : 2, first:true }; aimRake(bossAct); }
+  else if (k === 'quake'){ bossAct = { k, n:rage ? 3 : 2, t:0 }; popup('쿵쿵 지진! 점프!', '#ff5a6e', true); }
+  else if (k === 'rain'){ bossAct = { k, n:4, t:0.2 }; popup('가시 소나기!', '#ff5a6e', true); }
+  else {
+    bossAct = { k:'warn', t:1.35, lane:P.lane, hit:false, left:rage ? 3 : 2 };
+    laneStrip.position.x = CFG.lanes[P.lane]; laneStrip.visible = true;
+    popup('저팔계 돌진! 옆으로 피해요!', '#ff5a6e', true); tone(880, 440, 0.25, 'square', 0.06); tone(880, 440, 0.25, 'square', 0.06, 0.3);
+  }
+}
+function endPalAct(iv){ bossAct = null; laneStrip.visible = false; specialCD = nextCD(); bossAtk = iv; spawnBomb(); bombDone = true; }
+function runPalAct(a, dt, iv){
+  if (a.k === 'rake'){
+    laneStrip.material.opacity = 0.25 + 0.3*(0.5 + 0.5*Math.sin(time*18));
+    a.t -= dt;
+    if (a.t <= 0 && !a.done){
+      a.done = true; shake = 0.5; buzz(90); SFX.hit(); tone(120, 40, 0.3, 'sawtooth', 0.14);
+      a.lanes.forEach(l => { fxRing(CFG.lanes[l], 0.2, -0.4, 0xff8f3d, 3); burst(CFG.lanes[l], 0.4, -0.4, [0xffc93c, 0xb5472f, 0xffffff], 8); });
+      if (a.lanes.some(l => Math.abs(P.x - CFG.lanes[l]) < 1.05) && rocketT <= 0 && invT <= 0){ if (!shieldBlock()) gameOver('rake'); }
+      else popup(`잘 피했어요! +${addBonus(50)}`, '#7cd957');
+    }
+    if (a.t < -0.35){ if (--a.n > 0) aimRake(a); else endPalAct(iv); }
+  } else {   // quake: 뛰어올랐다가 떨어질 때마다 길 전체에 지진파
+    a.t += dt; const k = Math.min(1, a.t/1.0); boss.position.y = Math.sin(k*Math.PI)*3.6;
+    if (k >= 1){
+      a.t = 0; boss.position.y = 0; shake = 0.6; buzz(80); tone(110, 35, 0.4, 'sawtooth', 0.16); fxRing(boss.position.x, 0.3, boss.position.z + 1, 0xff8f3d, 7);
+      take('boss_wave', buildWave).position.set(0, 0, CFG.bossZ + 2);
+      if (--a.n <= 0) endPalAct(iv);
+    }
+  }
+}
 function startBossAct(){
+  if (DF.pal){ startPalAct(); return; }
   const kinds = bossNo === 0 ? ['charge'] : ['charge', 'rain']; if (bossNo >= 2) kinds.push('double');
   const k = kinds[Math.random()*kinds.length|0];
   if (k === 'charge' || k === 'double'){
@@ -1892,23 +2005,24 @@ function startBossAct(){
 function runBossAct(dt, iv){
   const a = bossAct;
   bossPose = 'throw'; bossPoseT = 0.15;
+  if (a.k === 'rake' || a.k === 'quake'){ runPalAct(a, dt, iv); return; }
   if (a.k === 'warn'){
     laneStrip.material.opacity = 0.25 + 0.3*(0.5 + 0.5*Math.sin(time*18));
     if ((a.t -= dt) <= 0){ a.k = 'dash'; SFX.bossIn(); }
   } else if (a.k === 'dash'){
-    boss.position.z += 46*dt;
+    boss.position.z += (DF.pal ? PAL.dash : 46)*dt;
     if (!a.hit && boss.position.z > -1.2 && boss.position.z < 1.2 && Math.abs(P.x - CFG.lanes[a.lane]) < 1.5 && rocketT <= 0 && invT <= 0){
       a.hit = true; if (!shieldBlock()) gameOver('charge');
     }
     if (boss.position.z > 9){ a.k = 'back'; laneStrip.visible = false; if (!a.hit && state === 'play') popup(`잘 피했어요! +${addBonus(50)}`, '#7cd957'); }
   } else if (a.k === 'back'){
     if (a.left > 1 && Math.abs(boss.position.z - CFG.bossZ) < 6){   // 연속 돌진: 지금 있는 레인으로 한 번 더
-      a.left--; a.k = 'warn'; a.t = 1.5*DF.warn; a.lane = P.lane; a.hit = false;
+      a.left--; a.k = 'warn'; a.t = DF.pal ? 1.1 : 1.5*DF.warn; a.lane = P.lane; a.hit = false;
       laneStrip.position.x = CFG.lanes[P.lane]; laneStrip.visible = true; popup('한 번 더 돌진!', '#ff5a6e', true); tone(880, 440, 0.2, 'square', 0.06);
-    } else if (Math.abs(boss.position.z - CFG.bossZ) < 1.5){ bossAct = null; specialCD = bossNo === 0 ? rnd(16, 20) : Math.max(9, rnd(11, 14) - bossNo*0.4); bossAtk = Math.min(bossAtk, iv*0.6); }
+    } else if (Math.abs(boss.position.z - CFG.bossZ) < 1.5){ bossAct = null; specialCD = nextCD(); bossAtk = Math.min(bossAtk, iv*0.6); }
   } else if (a.k === 'rain'){
     if ((a.t -= dt) <= 0){ bossAttack(); a.n--; a.t = 1.1; }
-    if (a.n <= 0){ spawnBomb(); bossAct = null; specialCD = bossNo === 0 ? rnd(16, 20) : Math.max(9, rnd(11, 14) - bossNo*0.4); bossAtk = iv; bombDone = true; }
+    if (a.n <= 0){ spawnBomb(); bossAct = null; specialCD = nextCD(); bossAtk = iv; bombDone = true; }
   }
 }
 
@@ -2033,7 +2147,7 @@ const MISSIONS = [
   { id:'choc150', t:'초콜릿 150개 모으기', k:'chocs', n:150, r:50, sum:true },
   { id:'choc300', t:'초콜릿 300개 모으기', k:'chocs', n:300, r:100, sum:true },
   { id:'dist1500', t:'한 판에 1500m 달리기', k:'dist', n:1500, r:80 },
-  { id:'boss1', t:'먹깨비 1번 물리치기', k:'boss', n:1, r:100, sum:true },
+  { id:'boss1', t:'보스 1번 물리치기', k:'boss', n:1, r:100, sum:true },
   { id:'gate3', t:'산수 문 3번 맞히기', k:'gates', n:3, r:60, sum:true },
   { id:'gate6', t:'산수 문 6번 맞히기', k:'gates', n:6, r:100, sum:true },
   { id:'power3', t:'파워업 3번 쓰기', k:'power', n:3, r:50, sum:true },
@@ -2527,7 +2641,7 @@ function ultHit(){
   if (n) popup(`장애물 ${n}개 와장창! +${addBonus(n*20)}`, '#ffd23f', true);
   if (mode === 'boss'){
     if (bossAct && bossAct.k !== 'rain'){ bossAct.k = 'back'; bossAct.left = 0; laneStrip.visible = false; } else bossAct = null;
-    popup(`먹깨비에게 -${ULT_DMG}!`, '#ff8f3d', true); bossHit(ULT_DMG);
+    popup(`${bossName()}에게 -${ULT_DMG}!`, '#ff8f3d', true); bossHit(ULT_DMG);
   }
 }
 
@@ -2761,7 +2875,8 @@ function bankRun(){
 function saveRun(){ try { localStorage.setItem('tr_best', best); localStorage.setItem('tr_total', total); localStorage.setItem('tr_wallet', wallet); } catch(e){} }
 function finishGame(type){
   const air = P.y > 0.05;
-  const tip = type === 'charge' ? '먹깨비 돌진! 빨간 줄이 생긴 레인에서 얼른 옆 레인으로 피해요!'
+  const tip = type === 'rake' ? '저팔계 쇠스랑! 빨간 줄이 없는 레인으로 얼른 옮겨요!'
+    : type === 'charge' ? bossName() + ' 돌진! 빨간 줄이 생긴 레인에서 얼른 옆 레인으로 피해요!'
     : type === 'high' ? (air ? '높은 바는 점프로 못 넘어요. 아래로 스와이프해서 미끄러져 지나가요!' : '높은 바는 아래로 스와이프해서 미끄러져 지나가요!')
     : type === 'block' ? '큰 장애물은 점프로 못 넘어요. 옆 레인으로 피해요!'
     : air ? '점프가 조금 빨랐어요. 장애물이 더 가까이 왔을 때 점프!'
@@ -2777,10 +2892,10 @@ function finishGame(type){
   saveRun();
   setTimeout(() => {
     const f = $('final'); f.textContent = '';
-    [['점수', score + (isBest ? '  최고 기록!' : '')], ['난이도', DF.name], ['거리', Math.floor(dist) + ' m'], ['초콜릿', chocs + (golds ? ` (황금 ${golds})` : '')], ['상점 초콜릿', `+${pocket}`], ['최대 콤보', RUN.maxCombo], ['산수 문 정답', RUN.gates + '번'], ['물리친 먹깨비', bossNo], ['산수로 부활', revives + '번'], ['도착한 시대', `${eraIdx+1}장 · ${themeOf(eraIdx).name}`]]
+    [['점수', score + (isBest ? '  최고 기록!' : '')], ['난이도', DF.name], ['거리', Math.floor(dist) + ' m'], ['초콜릿', chocs + (golds ? ` (황금 ${golds})` : '')], ['상점 초콜릿', `+${pocket}`], ['최대 콤보', RUN.maxCombo], ['산수 문 정답', RUN.gates + '번'], [`물리친 ${bossName()}`, bossNo], ['산수로 부활', revives + '번'], ['도착한 시대', `${eraIdx+1}장 · ${themeOf(eraIdx).name}`]]
       .forEach(([k, v]) => { const a = document.createElement('div'); a.textContent = k; const b = document.createElement('span'); b.textContent = v; f.append(a, b); });
     const pct = restore();
-    $('overTitle').textContent = endingNow ? '세은이가 시계탑을 고쳤어요!' : mode === 'boss' ? '먹깨비에게 당했어요!' : '세은이가 까마귀를 놓쳤어요!';
+    $('overTitle').textContent = endingNow ? '세은이가 시계탑을 고쳤어요!' : mode === 'boss' ? `${bossName()}에게 당했어요!` : '세은이가 까마귀를 놓쳤어요!';
     $('endMsg').textContent = endingNow
       ? `째깍째깍! 코코아 시계탑이 다시 움직여요! 엔딩 보상: 초콜릿 1,000개 + 시계탑 왕관 (이제 ${ends + 1}회차)`
       : `시계탑을 고치려면 초콜릿이 ${CFG.goal*(ends + 1) - total}개 더 필요해요.`;
@@ -2981,7 +3096,7 @@ async function openRank(){
     list.forEach((r, i) => {
       const li = document.createElement('li'); if (r.id === rankMine) li.className = 'me';
       const a = document.createElement('b'); a.textContent = i < 3 ? ['🥇','🥈','🥉'][i] : (i + 1);
-      const n = document.createElement('span'); n.textContent = r.name + (r.boss ? `  ·  먹깨비 ${r.boss}` : '');
+      const n = document.createElement('span'); n.textContent = r.name + (r.boss ? `  ·  보스 ${r.boss}` : '');
       const sc = document.createElement('span'); sc.textContent = r.score.toLocaleString() + '점';
       li.append(a, n, sc); ol.append(li);
     });
