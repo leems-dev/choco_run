@@ -122,7 +122,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 .shopItem button{font-size:15px;min-height:38px;padding:4px 12px;box-shadow:0 3px 0 #b3540f}
 .shopItem button:disabled{opacity:.45;cursor:default}
 .wpStars{font-style:normal;font-size:15px;letter-spacing:1px;line-height:1.1;color:var(--acc)}
-.shopItem.wpNone{grid-column:1/-1;font-size:15px}
+.shopItem .wpGo{background:rgba(255,255,255,.18);color:#fff;box-shadow:none}
 .shopPrev .upBtn{background:#7fe3ff;color:#10304a;box-shadow:0 5px 0 #2f7fa8}
 .lvup{animation:lvup .6s ease-out}
 @keyframes lvup{0%{transform:scale(.94);filter:brightness(1.9)}45%{transform:scale(1.04)}100%{transform:none;filter:none}}
@@ -1928,6 +1928,7 @@ function drawPreview(){
   btn.hidden = false;
   btn.textContent = I.on ? '착용 중' : I.owned ? '착용하기' : I.price < 0 ? '🔒 시계탑을 고치면 받아요' : `🍫 ${I.price} 사고 착용`;
   btn.disabled = I.on || (!I.owned && (I.price < 0 || wallet < I.price));
+  if (SEL.key === 'weapon' && SEL.id !== 'none' && !I.owned){ ub.hidden = false; ub.disabled = true; ub.textContent = '🔒 사면 강화 가능'; }
   if (SEL.key === 'weapon' && SEL.id !== 'none' && I.owned){ const max = wpLv(SEL.id) >= WP_MAX; ub.hidden = false; ub.disabled = max || wallet < wpCost(SEL.id); ub.textContent = max ? '강화 최대' : `강화 🍫 ${wpCost(SEL.id)}`; }
 }
 const SHOP_TABS = [['weapon', '무기'], ['ride', '탈것'], ['shoe', '신발'], ['acc', '머리'], ['dog', '포도 옷'], ['jersey', '유니폼'], ['up', '강화']];
@@ -1958,15 +1959,15 @@ function renderShop(){
       const sp = document.createElement('span'); sp.textContent = (I.on ? '착용 중' : I.owned ? '보유 중' : I.price < 0 ? '🔒 시계탑 엔딩 보상' : `🍫 ${I.price}`) + (I.spd ? ` · 속도 +${Math.round(I.spd*100)}%` : '');
       if (I.perk){ const pk = document.createElement('i'); pk.className = 'perk'; pk.textContent = '✨ ' + I.perk; it.append(a, sp, pk); }
       if (!I.perk) it.append(a, sp);
-      if (key === 'weapon' && id !== 'none'){ const im = document.createElement('img'); im.className = 'wpImg'; im.alt = ''; im.src = getWeaponTex(id).image.toDataURL(); it.prepend(im); if (I.owned){ const st = document.createElement('i'); st.className = 'wpStars'; st.textContent = wpStars(wpLv(id)); a.after(st); } if (wpJust === id) it.classList.add('lvup'); }
+      if (key === 'weapon' && id !== 'none'){ const im = document.createElement('img'); im.className = 'wpImg'; im.alt = ''; im.src = getWeaponTex(id).image.toDataURL(); it.prepend(im); const st = document.createElement('i'); st.className = 'wpStars'; st.textContent = '강화 ' + wpStars(wpLv(id)); a.after(st); if (wpJust === id) it.classList.add('lvup'); }
       it.addEventListener('click', () => { PREV[key] = id; SEL = { key, id }; drawPreview(); renderShop(); });
       grid.append(it);
     });
   });
   if (shopTab === 'up'){
-  const wg = section('무기 강화 (더 세지고 더 빨리 쏴요)'), mine = Object.keys(WEAPONS).filter(id => COS.owned.includes('weapon:' + id));
-  if (!mine.length){ const e = document.createElement('div'); e.className = 'shopItem wpNone'; e.textContent = '무기 탭에서 무기를 사면 여기서 강화할 수 있어요.'; wg.append(e); }
-  mine.forEach(id => {
+  const wg = section('무기 강화 (더 세지고 더 빨리 쏴요)');
+  Object.keys(WEAPONS).forEach(id => {
+    const own = COS.owned.includes('weapon:' + id);
     const lv = wpLv(id), max = lv >= WP_MAX, now = wpStat(id), nx = max ? now : wpStat(id, lv + 1);
     const it = document.createElement('div'); it.className = 'shopItem' + (wpJust === id ? ' lvup' : '');
     const im = document.createElement('img'); im.className = 'wpImg'; im.alt = ''; im.src = getWeaponTex(id).image.toDataURL();
@@ -1975,7 +1976,8 @@ function renderShop(){
     const d = document.createElement('span'); d.textContent = now.total === nx.total ? `피해 ${now.total}` : `피해 ${now.total} → ${nx.total}`;
     const c = document.createElement('span'); c.textContent = max ? `${now.cd}초마다 발사` : `발사 ${now.cd}초 → ${nx.cd}초`;
     const b = document.createElement('button'); b.textContent = max ? '최대' : `강화 🍫 ${wpCost(id)}`; b.disabled = max || wallet < wpCost(id);
-    b.addEventListener('click', () => upgradeWeapon(id));
+    if (!own){ b.textContent = '🔒 무기 사러 가기'; b.disabled = false; b.className = 'wpGo'; }
+    b.addEventListener('click', () => { if (own) return upgradeWeapon(id); shopTab = 'weapon'; PREV.weapon = id; SEL = { key:'weapon', id }; renderShop(); drawPreview(); $('shopList').scrollTop = 0; });
     it.append(im, a, st, d, c, b); wg.append(it);
   });
   const grid = section('파워업 강화');
