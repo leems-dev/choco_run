@@ -301,7 +301,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 
   <div class="ov" id="partyOv" hidden>
     <div class="ball" aria-hidden="true"></div>
-    <h1><small>매일 저녁 7시</small>클럽 파티!</h1>
+    <h1><small>매일 저녁 7시 ~ 8시</small>클럽 파티!</h1>
     <div class="dancers"><img id="danceA" alt="춤추는 세은이"><img id="danceB" alt="춤추는 포도"></div>
     <div class="gift" id="partyGift"></div>
     <div class="walletTxt" id="partyWallet"></div>
@@ -3325,13 +3325,13 @@ document.querySelectorAll('.rankOpen').forEach(b => b.addEventListener('click', 
 $('rankClose').addEventListener('click', () => showOnly($('rankOv').dataset.back || 'startOv'));
 $('againBtn').addEventListener('click', restart);
 /* ================= 저녁 7시 클럽 파티 (매일) =================
-   한국 시간 19~20시: 클럽 분위기 · 19시~자정 사이에 게임을 켜거나 하고 있으면 하루 한 번 초콜릿 선물이 자동으로 들어와요 */
-const PARTY = { from:19, clubEnd:20, gift:1000 };
+   한국 시간 19~20시에 자동으로 열려요: 클럽 분위기 + 그 시간에 게임을 켜거나 하고 있으면 하루 한 번 초콜릿 선물 */
+const PARTY = { from:19, end:20, gift:1000 };
 let partyRun = false, partyDone = '';
 const kst = () => { const d = new Date(Date.now() + 9*3600e3); return { h:d.getUTCHours(), day:d.toISOString().slice(0, 10) }; };
 const partyGot = day => { try { return partyDone === day || localStorage.getItem('tr_party') === day; } catch(e){ return partyDone === day; } };
 function giveGift(day){ partyDone = day; try { localStorage.setItem('tr_party', day); } catch(e){} wallet += PARTY.gift; saveWallet(); refreshWallet(); }
-// '파티 가기!': 시간과 상관없이 클럽 분위기로 달려요. 처음 화면으로 돌아오면 원래대로 (선물은 저녁 7시부터 하루 한 번)
+// '파티 가기!': 시간과 상관없이 클럽 분위기로 달려요. 처음 화면으로 돌아오면 원래대로 (선물은 저녁 7~8시에 하루 한 번)
 function goParty(){
   partyRun = true; start(); showBanner('🪩 클럽 파티 입장!', '미러볼 아래서 신나게 달려요'); partyTick();
 }
@@ -3359,10 +3359,10 @@ function setClub(on){
   applyTheme(eraIdx, false); if (mode !== 'boss') musicEra(eraIdx);
 }
 function partyTick(){
-  const { h, day } = kst(), on = partyRun || (h >= PARTY.from && h < PARTY.clubEnd);
+  const { h, day } = kst(), open = h >= PARTY.from && h < PARTY.end, on = partyRun || open;
   if (on !== clubOn) setClub(on);
-  $('partyPill').textContent = on ? '🪩 지금은 클럽 파티 시간!' : h < PARTY.from ? `🪩 저녁 7시 파티! 초콜릿 ${PARTY.gift.toLocaleString()}개 선물` : '🪩 클럽 파티는 내일 저녁 7시에 또 열려요';
-  if (h < PARTY.from || partyGot(day)) return;
+  $('partyPill').textContent = open ? '🪩 지금은 클럽 파티! 저녁 8시까지' : h < PARTY.from ? `🪩 저녁 7~8시 파티! 초콜릿 ${PARTY.gift.toLocaleString()}개 선물` : '🪩 클럽 파티는 내일 저녁 7시에 또 열려요';
+  if (!open || partyGot(day)) return;
   if (state === 'play'){   // 달리는 중이면 멈추지 않고 바로 선물
     giveGift(day); SFX.gold(); showBanner('🪩 저녁 7시 클럽 파티!', `선물로 상점 초콜릿 ${PARTY.gift.toLocaleString()}개를 받았어요`); popup(`🎁 초콜릿 +${PARTY.gift.toLocaleString()}!`, '#ff9be0', true);
   } else if (state === 'ready' && !$('startOv').hidden){ giveGift(day); openParty(); }
