@@ -121,6 +121,12 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 .shopItem b{font-weight:400;font-size:17px}.shopItem span{font-size:14px;opacity:.85}
 .shopItem button{font-size:15px;min-height:38px;padding:4px 12px;box-shadow:0 3px 0 #b3540f}
 .shopItem button:disabled{opacity:.45;cursor:default}
+.wpStars{font-style:normal;font-size:15px;letter-spacing:1px;line-height:1.1;color:var(--acc)}
+.shopItem.wpNone{grid-column:1/-1;font-size:15px}
+.shopPrev .upBtn{background:#7fe3ff;color:#10304a;box-shadow:0 5px 0 #2f7fa8}
+.lvup{animation:lvup .6s ease-out}
+@keyframes lvup{0%{transform:scale(.94);filter:brightness(1.9)}45%{transform:scale(1.04)}100%{transform:none;filter:none}}
+@media(prefers-reduced-motion:reduce){.lvup{animation:none}}
 .misList{list-style:none;margin:0;padding:0;width:min(420px,92vw);display:grid;gap:8px;text-align:left}
 .misList li{background:rgba(255,255,255,.1);border-radius:14px;padding:8px 12px;display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center}
 .misList li b{font-weight:400;font-size:17px}.misList li span{font-size:14px;color:var(--acc)}
@@ -245,7 +251,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 
   <div class="ov" id="shopOv" hidden>
     <div class="shopHead"><h1>초콜릿 상점</h1><div class="walletTxt" id="shopWallet"></div><button id="shopClose">닫기</button></div>
-    <div class="shopPrev"><canvas id="prevCv" width="400" height="540"></canvas><div><b id="prevName"></b><p id="prevInfo"></p><div class="row"><button id="prevBtn" hidden></button><button id="prevReset" class="ghost">되돌리기</button></div></div></div>
+    <div class="shopPrev"><canvas id="prevCv" width="400" height="540"></canvas><div><b id="prevName"></b><p id="prevInfo"></p><div class="row"><button id="prevBtn" hidden></button><button id="prevUp" class="upBtn" hidden></button><button id="prevReset" class="ghost">되돌리기</button></div></div></div>
     <div class="shopTabs" id="shopTabs"></div>
     <div class="shopBox" id="shopList"></div>
   </div>
@@ -708,10 +714,11 @@ try {
     localStorage.setItem('tr_shop_reset', SHOP_RESET);
   }
 } catch(e){}
-let COS = { jersey:'blue', acc:'ribbon', ride:'none', shoe:'basic', dog:'bandana', weapon:'none', owned:['weapon:none', 'jersey:blue', 'acc:ribbon', 'ride:none', 'shoe:basic', 'dog:bandana'] }, UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0 };
+let COS = { jersey:'blue', acc:'ribbon', ride:'none', shoe:'basic', dog:'bandana', weapon:'none', owned:['weapon:none', 'jersey:blue', 'acc:ribbon', 'ride:none', 'shoe:basic', 'dog:bandana'] }, UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0, w:{} };   // w: 무기별 강화 단계
 try {
   const c = JSON.parse(localStorage.getItem('tr_cos') || 'null'); if (c && JERSEYS[c.jersey] && Array.isArray(c.owned)){ COS = Object.assign(COS, c); ['weapon:none', 'jersey:blue', 'acc:ribbon', 'ride:none', 'shoe:basic', 'dog:bandana'].forEach(k => { if (!COS.owned.includes(k)) COS.owned.push(k); }); if (!COS.shoe) COS.shoe = 'basic'; if (!COS.dog) COS.dog = 'bandana'; }
   const u = JSON.parse(localStorage.getItem('tr_up') || 'null'); if (u) ['magnet','shield','rocket','podo','quiz'].forEach(k => UP[k] = Math.max(0, Math.min(2, u[k]|0)));
+  if (u && u.w && typeof u.w === 'object') for (const k in u.w) UP.w[k] = Math.max(0, Math.min(5, u.w[k]|0));
 } catch(e){}
 const magnetDur = () => CFG.magnetTime + 2*UP.magnet;
 // 아이템 특수 효과 (머리 장식 · 신발)
@@ -722,16 +729,23 @@ const PERK = {
   'dog:bandana':'', 'dog:cape':'포도가 초콜릿을 더 자주 물어와요', 'dog:hat':'포도가 물어오는 초콜릿 2배', 'dog:glasses':'뼈다귀 없이도 가끔 먹깨비를 깨물어요', 'dog:wings':'포도가 먹깨비에게 더 빨리 날아가요',
   'shoe:basic':'', 'shoe:spring':'점프가 15% 더 높아요', 'shoe:feather':'공중에서 천천히 내려와요', 'shoe:magnet':'옆 레인 초콜릿도 끌어와요',
 };
-// 보스 전용 무기: 피해 × 발 수 · 다시 쏘기까지(초)
+// 보스 전용 무기: 피해 × 발 수 · 다시 쏘기까지(초) · pow: 강화 0~5단계의 총 피해
 const WEAPONS = {
-  sling:   { name:'초코볼 새총',     price:300,  dmg:1, shots:1, cd:3,   dur:0.5,  size:0.6 },
-  hammer:  { name:'뿅망치',          price:500,  dmg:2, shots:1, cd:4.5, dur:0.75, size:1.5 },
-  bazooka: { name:'초코 바주카포',   price:800,  dmg:3, shots:1, cd:6,   dur:0.55, size:0.9 },
-  firework:{ name:'폭죽 로켓',       price:1200, dmg:1, shots:5, cd:8,   dur:0.8,  size:0.7 },
-  laser:   { name:'무지개 레이저',   price:1600, dmg:1, shots:6, cd:8,   dur:0,    size:0 },
-  donut:   { name:'대왕 도넛 대포',  price:2200, dmg:8, shots:1, cd:9,   dur:0.8,  size:1.3 },
+  sling:   { name:'초코볼 새총',     price:300,  dmg:1, shots:1, cd:3,   dur:0.5,  size:0.6, pow:[1,1,2,2,2,3] },
+  hammer:  { name:'뿅망치',          price:500,  dmg:2, shots:1, cd:4.5, dur:0.75, size:1.5, pow:[2,3,3,4,4,5] },
+  bazooka: { name:'초코 바주카포',   price:800,  dmg:3, shots:1, cd:6,   dur:0.55, size:0.9, pow:[3,4,4,5,6,7] },
+  firework:{ name:'폭죽 로켓',       price:1200, dmg:1, shots:5, cd:8,   dur:0.8,  size:0.7, pow:[5,6,7,8,9,10] },
+  laser:   { name:'무지개 레이저',   price:1600, dmg:1, shots:6, cd:8,   dur:0,    size:0, pow:[6,7,8,9,10,12] },
+  donut:   { name:'대왕 도넛 대포',  price:2200, dmg:8, shots:1, cd:9,   dur:0.8,  size:1.3, pow:[8,9,10,12,13,15] },
 };
-Object.keys(WEAPONS).forEach(k => { const w = WEAPONS[k]; PERK['weapon:' + k] = `피해 ${w.dmg*w.shots}${w.shots > 1 ? ` (${w.shots}연타)` : ''} · ${w.cd}초마다 발사`; });
+// 무기 강화: 단계마다 총 피해는 pow 표대로, 다시 쏘기 시간은 4%씩 짧아져요. 가격은 무기 값의 비율이고 실패는 없어요
+const WP_MAX = 5, WP_COST = [0.2, 0.3, 0.4, 0.55, 0.75];
+const wpLv = id => UP.w[id] || 0;
+const wpCost = id => Math.ceil(WEAPONS[id].price*WP_COST[wpLv(id)]/10)*10;
+const wpStat = (id, lv = wpLv(id)) => { const w = WEAPONS[id]; return { total:w.pow[lv], cd:Math.round(w.cd*(1 - 0.04*lv)*10)/10 }; };
+const wpShot = (id, i) => { const n = WEAPONS[id].shots, t = wpStat(id).total; return Math.floor(t/n) + (i >= n - t % n ? 1 : 0); };   // 연타 무기는 남는 피해를 뒤쪽 발에 나눠요
+const wpPerk = id => { const n = WEAPONS[id].shots, t = wpStat(id); return `피해 ${t.total}${n > 1 ? ` (${n}연타)` : ''} · ${t.cd}초마다 발사`; };
+const wpStars = lv => '★'.repeat(lv) + '☆'.repeat(WP_MAX - lv);
 const has = (key, id) => COS[key] === id || (key === 'acc' && COS.acc === 'clock' && (id === 'star' || id === 'crown'));
 const SHOES = { basic:['#ffffff', null], spring:['#ffe066', 'spring'], feather:['#bfe9ff', 'wing'], magnet:['#7a4a2a', 'magnet'] };
 function drawAcc(g, kind){
@@ -1892,7 +1906,7 @@ const UP_PRICE = [200, 400];
 function walletText(){ return `🍫 내 초콜릿 ${wallet.toLocaleString()}개`; }
 let PREV = null, SEL = null;   // 미리보기 중인 꾸미기 · 고른 아이템
 const SHOP_KEYS = [['weapon', '무기 (먹깨비와 싸울 때 발사 버튼이 나와요)'], ['ride', '탈것 (타면 더 빨라져요)'], ['shoe', '신발 (특별한 힘이 있어요)'], ['acc', '머리 장식 (특별한 힘이 있어요)'], ['dog', '포도 옷 (포도에게 특별한 힘이 생겨요)'], ['jersey', '유니폼 색 (모양만 바뀌어요)']];
-function shopInfo(key, id){ const it = SHOP[key].find(x => x[0] === id); return { name:it[1], price:it[2], owned:COS.owned.includes(key + ':' + id), on:COS[key] === id, spd:key === 'ride' ? RIDES[id].spd : 0, perk:PERK[key + ':' + id] || '' }; }
+function shopInfo(key, id){ const it = SHOP[key].find(x => x[0] === id); const wp = key === 'weapon' && id !== 'none', lv = wp ? wpLv(id) : 0; return { name:it[1] + (lv ? ` +${lv}` : ''), price:it[2], owned:COS.owned.includes(key + ':' + id), on:COS[key] === id, spd:key === 'ride' ? RIDES[id].spd : 0, perk:wp ? wpPerk(id) : PERK[key + ':' + id] || '' }; }
 function drawPreview(){
   const c = $('prevCv'), g = c.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 200, 270);
   const gr = g.createRadialGradient(100, 150, 20, 100, 150, 120); gr.addColorStop(0, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
@@ -1906,7 +1920,7 @@ function drawPreview(){
   { const kd = COS.dog; COS.dog = PREV.dog; const [dc, dg] = canvas(200, 170); drawPoodle(dg, 'run0'); COS.dog = kd; g.drawImage(dc, 112, 176, 110, 94); }
   if (PREV.weapon !== 'none') g.drawImage(getWeaponTex(PREV.weapon).image, 0, 160, 92, 92);
   // 설명 · 버튼
-  const btn = $('prevBtn');
+  const btn = $('prevBtn'), ub = $('prevUp'); ub.hidden = true;
   if (!SEL){ $('prevName').textContent = '지금 세은이와 포도 모습'; $('prevInfo').textContent = '아이템을 누르면 입어 본 모습을 미리 볼 수 있어요.'; btn.hidden = true; return; }
   const I = shopInfo(SEL.key, SEL.id);
   $('prevName').textContent = I.name;
@@ -1914,9 +1928,17 @@ function drawPreview(){
   btn.hidden = false;
   btn.textContent = I.on ? '착용 중' : I.owned ? '착용하기' : I.price < 0 ? '🔒 시계탑을 고치면 받아요' : `🍫 ${I.price} 사고 착용`;
   btn.disabled = I.on || (!I.owned && (I.price < 0 || wallet < I.price));
+  if (SEL.key === 'weapon' && SEL.id !== 'none' && I.owned){ const max = wpLv(SEL.id) >= WP_MAX; ub.hidden = false; ub.disabled = max || wallet < wpCost(SEL.id); ub.textContent = max ? '강화 최대' : `강화 🍫 ${wpCost(SEL.id)}`; }
 }
 const SHOP_TABS = [['weapon', '무기'], ['ride', '탈것'], ['shoe', '신발'], ['acc', '머리'], ['dog', '포도 옷'], ['jersey', '유니폼'], ['up', '강화']];
-let shopTab = 'weapon';
+let shopTab = 'weapon', wpJust = '';   // wpJust: 방금 강화한 무기 (반짝 효과)
+function upgradeWeapon(id){
+  if (!COS.owned.includes('weapon:' + id) || wpLv(id) >= WP_MAX || wallet < wpCost(id)) return;
+  wallet -= wpCost(id); UP.w[id] = wpLv(id) + 1; saveWallet(); saveCos(); setWeapon(); buzz(40);
+  const lv = wpLv(id); if (lv >= WP_MAX) SFX.win(); else SFX.gold();
+  popup(lv >= WP_MAX ? `${WEAPONS[id].name} 최대 강화!` : `${WEAPONS[id].name} +${lv} 강화 성공!`, '#ffd23f', true);
+  wpJust = id; renderShop(); drawPreview(); wpJust = '';
+}
 SHOP_TABS.forEach(([key, name]) => {
   const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.dataset.tab = key;
   b.addEventListener('click', () => { shopTab = key; renderShop(); $('shopList').scrollTop = 0; }); $('shopTabs').append(b);
@@ -1936,12 +1958,27 @@ function renderShop(){
       const sp = document.createElement('span'); sp.textContent = (I.on ? '착용 중' : I.owned ? '보유 중' : I.price < 0 ? '🔒 시계탑 엔딩 보상' : `🍫 ${I.price}`) + (I.spd ? ` · 속도 +${Math.round(I.spd*100)}%` : '');
       if (I.perk){ const pk = document.createElement('i'); pk.className = 'perk'; pk.textContent = '✨ ' + I.perk; it.append(a, sp, pk); }
       if (!I.perk) it.append(a, sp);
-      if (key === 'weapon' && id !== 'none'){ const im = document.createElement('img'); im.className = 'wpImg'; im.alt = ''; im.src = getWeaponTex(id).image.toDataURL(); it.prepend(im); }
+      if (key === 'weapon' && id !== 'none'){ const im = document.createElement('img'); im.className = 'wpImg'; im.alt = ''; im.src = getWeaponTex(id).image.toDataURL(); it.prepend(im); if (I.owned){ const st = document.createElement('i'); st.className = 'wpStars'; st.textContent = wpStars(wpLv(id)); a.after(st); } if (wpJust === id) it.classList.add('lvup'); }
       it.addEventListener('click', () => { PREV[key] = id; SEL = { key, id }; drawPreview(); renderShop(); });
       grid.append(it);
     });
   });
-  if (shopTab === 'up'){ const grid = section('파워업 강화');
+  if (shopTab === 'up'){
+  const wg = section('무기 강화 (더 세지고 더 빨리 쏴요)'), mine = Object.keys(WEAPONS).filter(id => COS.owned.includes('weapon:' + id));
+  if (!mine.length){ const e = document.createElement('div'); e.className = 'shopItem wpNone'; e.textContent = '무기 탭에서 무기를 사면 여기서 강화할 수 있어요.'; wg.append(e); }
+  mine.forEach(id => {
+    const lv = wpLv(id), max = lv >= WP_MAX, now = wpStat(id), nx = max ? now : wpStat(id, lv + 1);
+    const it = document.createElement('div'); it.className = 'shopItem' + (wpJust === id ? ' lvup' : '');
+    const im = document.createElement('img'); im.className = 'wpImg'; im.alt = ''; im.src = getWeaponTex(id).image.toDataURL();
+    const a = document.createElement('b'); a.textContent = WEAPONS[id].name + (lv ? ` +${lv}` : '');
+    const st = document.createElement('i'); st.className = 'wpStars'; st.textContent = wpStars(lv);
+    const d = document.createElement('span'); d.textContent = now.total === nx.total ? `피해 ${now.total}` : `피해 ${now.total} → ${nx.total}`;
+    const c = document.createElement('span'); c.textContent = max ? `${now.cd}초마다 발사` : `발사 ${now.cd}초 → ${nx.cd}초`;
+    const b = document.createElement('button'); b.textContent = max ? '최대' : `강화 🍫 ${wpCost(id)}`; b.disabled = max || wallet < wpCost(id);
+    b.addEventListener('click', () => upgradeWeapon(id));
+    it.append(im, a, st, d, c, b); wg.append(it);
+  });
+  const grid = section('파워업 강화');
   SHOP.up.forEach(([id, name]) => {
     const lv = UP[id], max = lv >= UP_PRICE.length, price = UP_PRICE[lv];
     const it = document.createElement('div'); it.className = 'shopItem';
@@ -1959,6 +1996,7 @@ $('prevBtn').addEventListener('click', () => {
   COS[key] = id; saveCos(); if (key === 'ride') setRide(); else if (key === 'dog') rebuildPodo(); else if (key === 'weapon') setWeapon(); else rebuildFrames();
   renderShop(); drawPreview();
 });
+$('prevUp').addEventListener('click', () => { if (SEL && SEL.key === 'weapon' && SEL.id !== 'none') upgradeWeapon(SEL.id); });
 $('prevReset').addEventListener('click', () => { PREV = { jersey:COS.jersey, acc:COS.acc, ride:COS.ride, shoe:COS.shoe, dog:COS.dog, weapon:COS.weapon }; SEL = null; renderShop(); drawPreview(); });
 function openShop(){ PREV = { jersey:COS.jersey, acc:COS.acc, ride:COS.ride, shoe:COS.shoe, dog:COS.dog, weapon:COS.weapon }; SEL = null; shopTab = 'weapon'; showOnly('shopOv'); renderShop(); drawPreview(); $('shopList').scrollTop = 0; }
 
@@ -2489,7 +2527,15 @@ function drawWeapon(g, id){
   }
   g.restore();
 }
-const weaponTex = {}, getWeaponTex = id => weaponTex[id] || (weaponTex[id] = (() => { const [c, g] = canvas(128, 128); drawWeapon(g, id); return new THREE.CanvasTexture(c); })());
+// 강화한 무기 뒤의 빛: 단계가 오를수록 진해지고 색이 바뀌어요
+const WP_GLOW = ['', '127,227,255', '124,217,87', '201,162,255', '255,143,61', '255,210,63'];
+function drawGlow(g, lv){
+  if (!lv) return;
+  const c = WP_GLOW[lv], gr = g.createRadialGradient(64, 64, 14, 64, 64, 64); gr.addColorStop(0, `rgba(${c},${0.5 + lv*0.09})`); gr.addColorStop(0.6, `rgba(${c},${0.25 + lv*0.07})`); gr.addColorStop(1, `rgba(${c},0)`);
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  if (lv >= WP_MAX){ g.fillStyle = 'rgba(255,244,190,.75)'; for (let i = 0; i < 8; i++){ const a = i*Math.PI/4 + 0.2; g.beginPath(); g.moveTo(64 + Math.cos(a)*62, 64 + Math.sin(a)*62); g.lineTo(64 + Math.cos(a + 0.13)*24, 64 + Math.sin(a + 0.13)*24); g.lineTo(64 + Math.cos(a - 0.13)*24, 64 + Math.sin(a - 0.13)*24); g.fill(); } }
+}
+const weaponTex = {}, getWeaponTex = (id, lv = wpLv(id)) => weaponTex[id + lv] || (weaponTex[id + lv] = (() => { const [c, g] = canvas(128, 128); drawGlow(g, lv); drawWeapon(g, id); return new THREE.CanvasTexture(c); })());
 // 날아가는 탄 그림
 const shellTex = {}, getShellTex = id => shellTex[id] || (shellTex[id] = (() => {
   const [c, g] = canvas(64, 64); g.strokeStyle = '#2b1d5c'; g.lineWidth = 3;
@@ -2507,12 +2553,12 @@ function setWeapon(){ const on = WEAPONS[COS.weapon]; if (on){ held.material.map
 const wpCan = () => state === 'play' && mode === 'boss' && !!WEAPONS[COS.weapon] && boss.position.z > CFG.bossZ - 6;
 function useWeapon(){
   const W = WEAPONS[COS.weapon]; if (!wpCan() || wpCD > 0) return;
-  wpCD = W.cd; buzz(40);
+  const lv = wpLv(COS.weapon); wpCD = wpStat(COS.weapon).cd; buzz(40);
   if (COS.weapon === 'laser'){ laser = { t:0, n:0 }; tone(400, 1500, 0.9, 'sawtooth', 0.05); return; }
   for (let i = 0; i < W.shots; i++){
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map:getShellTex(COS.weapon), transparent:true, fog:false }));
     s.scale.setScalar(W.size); s.visible = false; scene.add(s);
-    shells.push({ s, id:COS.weapon, t:-i*0.16, dur:W.dur, dmg:W.dmg, x:P.x, y:P.y + 1.1, side:W.shots > 1 ? (i - (W.shots - 1)/2)*1.6 : 0 });
+    shells.push({ s, id:COS.weapon, t:-i*0.16, dur:W.dur, dmg:wpShot(COS.weapon, i), lv, x:P.x, y:P.y + 1.1, side:W.shots > 1 ? (i - (W.shots - 1)/2)*1.6 : 0 });
   }
   if (COS.weapon === 'bazooka' || COS.weapon === 'donut'){ shake = 0.25; tone(160, 50, 0.3, 'sawtooth', 0.14); fxSpark(P.x, P.y + 1.2, -0.8, [0xffd23f, 0xff8f3d], 10, 4, 0.7); } else SFX.throwIt();
 }
@@ -2536,15 +2582,15 @@ function arsenalUpdate(dt, playing){
       const o = shells[i]; o.t += dt; if (o.t < 0) continue;
       const k = Math.min(1, o.t/o.dur), bx = boss.position.x, bz = boss.position.z + 1, top = o.id === 'hammer' ? 9 : o.id === 'bazooka' ? 1 : 3;
       o.s.visible = true; o.s.position.set(o.x + (bx - o.x)*k + Math.sin(k*Math.PI)*o.side, o.y + (BOSS_H*0.5 - o.y)*k + Math.sin(k*Math.PI)*top, bz*k);
-      o.s.scale.setScalar(WEAPONS[o.id].size*(1 + k*1.6)); o.s.material.rotation -= dt*(o.id === 'bazooka' ? 2 : 9);
-      if (o.id !== 'hammer') fxSpark(o.s.position.x, o.s.position.y, o.s.position.z, o.id === 'donut' ? 0xff8fc0 : 0xffb347, 1, 0.6, 0.6, 0.35, true);
+      o.s.scale.setScalar(WEAPONS[o.id].size*(1 + o.lv*0.07)*(1 + k*1.6)); o.s.material.rotation -= dt*(o.id === 'bazooka' ? 2 : 9);
+      if (o.id !== 'hammer') fxSpark(o.s.position.x, o.s.position.y, o.s.position.z, o.lv >= WP_MAX ? 0xffe066 : o.id === 'donut' ? 0xff8fc0 : 0xffb347, o.lv >= 3 ? 2 : 1, 0.6, 0.6, 0.35, true);
       if (k >= 1){ const q = o.s.position; scene.remove(o.s); o.s.material.dispose(); shells.splice(i, 1); weaponHit(o.dmg, q.x, q.y, q.z, o.id); if (mode !== 'boss') break; }
     }
     if (laser){
       laser.t += dt; const a = new THREE.Vector3(P.x - 0.6, P.y + 1.2, -0.4), b = new THREE.Vector3(boss.position.x, BOSS_H*0.5, boss.position.z);
       beams.forEach(m => { m.visible = true; m.position.copy(a).add(b).multiplyScalar(0.5); m.position.y += m.userData.o; m.lookAt(b.x, b.y + m.userData.o, b.z); m.scale.set(1, 1, a.distanceTo(b)); m.material.opacity = 0.65 + 0.3*Math.sin(time*50); });
       const W = WEAPONS.laser;
-      if (laser.n < W.shots && laser.t > 0.15 + laser.n*0.18){ laser.n++; weaponHit(W.dmg, b.x, b.y, b.z + 1, 'laser'); }
+      if (laser.n < W.shots && laser.t > 0.15 + laser.n*0.18){ const d = wpShot('laser', laser.n); laser.n++; weaponHit(d, b.x, b.y, b.z + 1, 'laser'); }
       if (laser && laser.n >= W.shots && laser.t > 0.15 + W.shots*0.18){ laser = null; beams.forEach(m => m.visible = false); }
     }
   }
@@ -2555,7 +2601,7 @@ function arsenalUpdate(dt, playing){
   ub.hidden = !play; wb.hidden = !wpCan();
   if (play){
     const p = Math.round(ultN/ULT_NEED*100); if (ub.dataset.p !== String(p)){ ub.dataset.p = p; ub.style.setProperty('--p', p + '%'); $('ultTxt').textContent = ultReady ? '궁극기!' : `${ultN}/${ULT_NEED}`; ub.classList.toggle('ready', ultReady); }
-    if (!wb.hidden){ const q = Math.round((1 - Math.max(0, wpCD)/WEAPONS[COS.weapon].cd)*100), txt = wpCD > 0 ? Math.ceil(wpCD) + '초' : '발사!'; if (wb.dataset.p !== q + txt){ wb.dataset.p = q + txt; wb.style.setProperty('--p', q + '%'); $('wpTxt').textContent = txt; wb.classList.toggle('ready', wpCD <= 0); } }
+    if (!wb.hidden){ const q = Math.round((1 - Math.max(0, wpCD)/Math.max(wpStat(COS.weapon).cd, wpCD))*100), txt = wpCD > 0 ? Math.ceil(wpCD) + '초' : '발사!'; if (wb.dataset.p !== q + txt){ wb.dataset.p = q + txt; wb.style.setProperty('--p', q + '%'); $('wpTxt').textContent = txt; wb.classList.toggle('ready', wpCD <= 0); } }
   }
 }
 // 버튼: 다른 손가락이 화면에 닿아 있어도 눌리게 직접 처리 (버튼 위에서 민 것은 스와이프로만)
