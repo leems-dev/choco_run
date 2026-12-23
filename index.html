@@ -3391,11 +3391,16 @@ function showNotice(text){
   $('noticeT').textContent = text; tone(784, 784, 0.12, 'triangle', 0.1); tone(1047, 1047, 0.2, 'triangle', 0.1, 0.14);
   showNotice.tm = setTimeout(() => $('notice').classList.remove('on'), 10000);
 }
+const noticeText = t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, NOTICE_MAX);
 async function noticeCheck(){
   if (document.hidden) return;
-  try { const r = await fetch('notice.txt?t=' + Date.now(), { cache:'no-store' }); if (r.ok) showNotice((await r.text()).replace(/\s+/g, ' ').trim().slice(0, NOTICE_MAX)); else if (r.status === 404) showNotice(''); } catch(e){}   // 인터넷이 끊기면 다음에 다시
+  try { const r = await fetch('notice.txt?t=' + Date.now(), { cache:'no-store' }); if (r.ok) showNotice(noticeText(await r.text())); else if (r.status === 404) showNotice(''); } catch(e){}   // 인터넷이 끊기면 다음에 다시
 }
 if (!TEST_HOST && location.protocol.startsWith('http')){ noticeCheck(); setInterval(noticeCheck, 20000); document.addEventListener('visibilitychange', noticeCheck); }
+// 테스트 게임(Claude 링크)은 외부 연결이 막혀 있어서 아티팩트 저장소의 notice/current 글을 읽어요 (주인만 쓸 수 있음)
+if (TEST_HOST && window.claude && window.claude.use) window.claude.use('db').then(db => {
+  if (db) db.doc('notice/current').onSnapshot(snap => showNotice(noticeText(snap.exists ? snap.data().text : '')), () => {});
+}).catch(() => {});
 $('carBtn').addEventListener('click', openCar);
 $('carMinus').addEventListener('click', () => { carPick--; renderCar(); }); $('carPlus').addEventListener('click', () => { carPick++; renderCar(); });
 $('carClose').addEventListener('click', () => { showOnly('startOv'); refreshWallet(); });
