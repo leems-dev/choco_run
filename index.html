@@ -720,6 +720,14 @@ try {
   const u = JSON.parse(localStorage.getItem('tr_up') || 'null'); if (u) ['magnet','shield','rocket','podo','quiz'].forEach(k => UP[k] = Math.max(0, Math.min(2, u[k]|0)));
   if (u && u.w && typeof u.w === 'object') for (const k in u.w) UP.w[k] = Math.max(0, Math.min(5, u.w[k]|0));
 } catch(e){}
+// 테스트 게임(Claude 링크)만: 이 값을 바꿔 올리면 다음에 열 때 한 번 강화(무기 · 파워업)가 0단계로 돌아가요. 산 물건은 남아요
+const TEST_HOST = /(^|\.)claude(usercontent)?\.(ai|com)$/.test(location.hostname), TEST_UP_RESET = '2026-12-23-1';
+try {
+  if (TEST_HOST && localStorage.getItem('tr_test_up_reset') !== TEST_UP_RESET){
+    UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0, w:{} };
+    localStorage.setItem('tr_up', JSON.stringify(UP)); localStorage.setItem('tr_test_up_reset', TEST_UP_RESET);
+  }
+} catch(e){}
 const magnetDur = () => CFG.magnetTime + 2*UP.magnet;
 // 아이템 특수 효과 (머리 장식 · 신발)
 const PERK = {
@@ -1892,7 +1900,7 @@ const SHOP_RATE = 0.5;   // 한 판에서 먹은 초콜릿 중 상점용으로 �
 let wallet = 0;
 try { wallet = +localStorage.getItem('tr_wallet') || 0; } catch(e){}
 // 테스트 게임(Claude 링크)은 열 때마다 초콜릿 999,999개로 시작해요. 깃허브 페이지의 실제 게임에는 적용되지 않아요
-if (/(^|\.)claude(usercontent)?\.(ai|com)$/.test(location.hostname)) wallet = 999999;
+if (TEST_HOST) wallet = 999999;
 const saveWallet = () => { try { localStorage.setItem('tr_wallet', wallet); } catch(e){} };
 const saveCos = () => { try { localStorage.setItem('tr_cos', JSON.stringify(COS)); localStorage.setItem('tr_up', JSON.stringify(UP)); } catch(e){} };
 const SHOP = {
