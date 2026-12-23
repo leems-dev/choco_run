@@ -2879,7 +2879,7 @@ function carUpdate(dt, move, playing){
     carSprite.visible = true; carSprite.position.set(P.x, bob, 0.2); carSprite.material.rotation = -P.tilt*0.08;
     if (pMat.map !== FR.v) pMat.map = FR.v;
     pSprite.visible = true; pSprite.scale.set(P_H*FR.v.userData.aspect, P_H, 1); pSprite.position.set(P.x - 0.55, 0.5 + bob, 0.1); pMat.rotation = 0;
-    rideSprite.visible = podo.visible = podoTag.visible = false;
+    rideSprite.visible = podo.visible = podoTag.visible = tag.visible = false;
     if (playing && Math.random() < 0.5) fxSpark(P.x + (Math.random() < 0.5 ? -0.9 : 0.9), 0.15, 0.6, [0xd8c8b8, 0xffffff], 1, 1, 0.8, 0.4, true);
     if (playing && carHonk > 0 && (carHonk -= dt) <= 0){ [0, 0.2].forEach(d => { tone(440, 440, 0.13, 'square', 0.05, d); tone(554, 554, 0.13, 'square', 0.05, d); }); popup('빵빵!', '#ffd23f', true); }
   } else if (carSprite.visible){   // 내린 뒤 자동차는 뒤로 지나가요
