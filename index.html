@@ -75,6 +75,25 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 .hero span{font-size:14px;opacity:.92}
 @media(max-height:680px){.keys,.note{display:none}}
 .cpBtn{background:#ff7a3d;color:#fff;box-shadow:0 5px 0 #a83a12}
+/* 저녁 7시 클럽 파티: 번쩍임 없이 천천히 흐르는 조명 */
+.partyPill{font-size:15px;padding:5px 14px;border-radius:99px;background:rgba(255,95,200,.2);border:2px solid #ff7ad1;color:#ffe3f6}
+#club{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 90px 12px rgba(255,60,200,.5)}
+#club::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 90px 12px rgba(40,210,255,.6);animation:clubEdge 3s ease-in-out infinite alternate}
+@keyframes clubEdge{from{opacity:0}to{opacity:1}}
+#partyOv,.clubOn #startOv{background:radial-gradient(circle at 18% 22%,rgba(255,60,190,.6),transparent 38%),radial-gradient(circle at 84% 30%,rgba(40,200,255,.5),transparent 40%),radial-gradient(circle at 50% 92%,rgba(140,80,255,.65),transparent 46%),#170a38;background-size:180% 180%;animation:clubBg 9s ease-in-out infinite alternate}
+@keyframes clubBg{from{background-position:0 0,100% 0,50% 100%,0 0}to{background-position:70% 40%,20% 60%,10% 70%,0 0}}
+.ball{width:92px;height:92px;flex:none;border-radius:50%;background:repeating-linear-gradient(0deg,rgba(30,10,70,.55) 0 2px,transparent 2px 13px),repeating-linear-gradient(90deg,rgba(30,10,70,.55) 0 2px,transparent 2px 13px),radial-gradient(circle at 34% 30%,#fff,#ff9be0 28%,#7a6bff 62%,#1fb6e8);box-shadow:0 0 44px 10px rgba(255,120,220,.55);animation:ballSpin 4s linear infinite}
+@keyframes ballSpin{to{background-position:0 0,65px 0,0 0}}
+.dancers{display:flex;align-items:flex-end;gap:18px}
+.dancers img{height:112px;width:auto;animation:dance .94s ease-in-out infinite alternate;transform-origin:50% 100%}
+.dancers img+img{height:78px;animation-delay:-.47s}
+@keyframes dance{from{transform:rotate(-8deg)}to{transform:translateY(-10px) rotate(8deg)}}
+.gift{font-size:24px;color:#ffe08a;line-height:1.3}
+.eq{display:flex;align-items:flex-end;gap:6px;height:46px}
+.eq i{width:12px;height:100%;border-radius:4px;background:linear-gradient(#ff6fd0,#40d8ff);transform-origin:50% 100%;animation:eq .94s ease-in-out infinite alternate}
+.eq i:nth-child(3n){animation-duration:.7s}.eq i:nth-child(3n+1){animation-delay:-.4s}.eq i:nth-child(4n){animation-duration:1.2s}
+@keyframes eq{from{transform:scaleY(.2)}to{transform:scaleY(1)}}
+@media(prefers-reduced-motion:reduce){#club::after,#partyOv,.clubOn #startOv,.ball,.dancers img,.eq i{animation:none}}
 .carBtn{background:#e0213b;color:#fff;box-shadow:0 5px 0 #8a0f22}
 .carImg{width:min(220px,56vw)}
 .carPick{display:flex;align-items:center;gap:18px}
@@ -201,6 +220,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 </head>
 <body>
 <div id="wrap">
+  <div id="club" hidden></div>
   <div id="hud" hidden>
     <div><div class="big" id="score">0</div><div class="sm" id="dist">0 m</div><div class="sm" id="chap"></div></div>
     <div style="text-align:right"><div id="chocs"><span class="chocIco"></span>0</div><div class="bestRow"><span class="sm" id="hudMode"></span><span class="sm" id="best">최고 0</span></div><div id="magnet" hidden><i></i></div><div id="pw" hidden></div></div>
@@ -220,6 +240,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 
   <div class="ov" id="startOv">
     <h1><small>시간 도둑을 쫓아라</small>초코 타임 러너</h1>
+    <div class="partyPill" id="partyPill"></div>
     <div class="hero"><img id="heroImg" alt="주인공 세은 캐릭터"><div><b>주인공 · 세은</b><span>초콜릿을 세상에서 제일 좋아하는 시간 마을의 꼬마 달리기 선수</span></div></div>
     <div class="diffBox"><div class="diffRow" id="diffRow" role="group" aria-label="난이도 고르기"></div><div id="diffInfo" aria-live="polite"></div></div>
     <div class="row">
@@ -245,7 +266,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
       <b>탈것</b><span>상점에서 사서 타면 더 빨리 달려요 (거리 점수도 쑥쑥)</span>
       <b>3 · 6 · 9장 끝</b><span>보스 먹깨비 · 저팔계 등장! 초코 폭탄을 주워 맞히기</span>
     </div>
-    <div class="row"><button class="ghost musicT">음악 켬</button><button class="ghost sfxT">효과음 켬</button></div>
+    <div class="row"><button class="ghost musicT">음악 켬</button><button class="ghost sfxT">효과음 켬</button><button class="ghost" id="partyTest" hidden>🪩 파티 켜기/끄기 (테스트용)</button></div>
   </div>
 
   <div class="ov" id="storyOv" hidden>
@@ -274,6 +295,16 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
     <div class="shopPrev"><canvas id="prevCv" width="400" height="540"></canvas><div><b id="prevName"></b><p id="prevInfo"></p><div class="row"><button id="prevBtn" hidden></button><button id="prevUp" class="upBtn" hidden></button><button id="prevReset" class="ghost">되돌리기</button></div></div></div>
     <div class="shopTabs" id="shopTabs"></div>
     <div class="shopBox" id="shopList"></div>
+  </div>
+
+  <div class="ov" id="partyOv" hidden>
+    <div class="ball" aria-hidden="true"></div>
+    <h1><small>매일 저녁 7시</small>클럽 파티!</h1>
+    <div class="dancers"><img id="danceA" alt="춤추는 세은이"><img id="danceB" alt="춤추는 포도"></div>
+    <div class="gift" id="partyGift"></div>
+    <div class="walletTxt" id="partyWallet"></div>
+    <button id="partyGo">신난다! 파티 가기</button>
+    <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   </div>
 
   <div class="ov" id="carOv" hidden>
@@ -1191,7 +1222,9 @@ const SONG = {
   roots: [48,45,41,43, 48,45,41,43],
 };
 // 시대마다 빠르기 · 조 · 악기 소리를 바꿔 편곡
+let clubOn = false;   // 저녁 7시 클럽 파티 분위기 (아래 '클럽 파티'에서 켜고 꺼요)
 const STYLES = {
+  club:   { bpm:128, tr:-3, lead:'sawtooth', leadVol:0.05, bass:'sawtooth', bassVol:0.1, drum:'club', filter:2600 },
   stone:  { bpm:126, tr:0,  lead:'triangle', leadVol:0.12, bass:'triangle', bassVol:0.17, drum:'tom' },
   castle: { bpm:112, tr:-2, lead:'square',   leadVol:0.045, bass:'triangle', bassVol:0.16, drum:'soft' },
   future: { bpm:142, tr:2,  lead:'sawtooth', leadVol:0.065, bass:'sawtooth', bassVol:0.07, drum:'synth', filter:2200 },
@@ -1236,6 +1269,11 @@ function scheduleStep(i, t){
   const m = SONG.lead[i % 64];
   if (m != null) mNote(m + st.tr, t, e*1.7, st.lead, st.leadVol, st.filter);
   const root = SONG.roots[Math.floor((i % 64)/8)] + st.tr;
+  if (st.drum === 'club'){   // 쿵짝쿵짝: 박자마다 킥, 엇박 베이스와 하이햇, 2·4박 박수
+    if (k % 2 === 0) mKick(t, 'synth'); else { mNote(root, t, e*0.9, st.bass, st.bassVol, 700); mNoise(t, 0.05, 0.07, 8000); }
+    if (k === 2 || k === 6) mNoise(t, 0.14, 0.13, 1800);
+    return;
+  }
   if (k % 2 === 0) mNote(root + (k % 4 === 2 ? 12 : 0), t, e*1.6, st.bass, st.bassVol, st.filter ? 900 : 0);
   if (k === 0 || k === 4) mKick(t, st.drum);
   if (k === 2 || k === 6) mNoise(t, st.drum === 'soft' ? 0.08 : 0.12, st.drum === 'soft' ? 0.08 : 0.14, 1500);
@@ -1256,7 +1294,7 @@ function musicStop(){
   if (musicTimer){ clearInterval(musicTimer); musicTimer = null; }
   if (musicGain){ const t = ac.currentTime; musicGain.gain.cancelScheduledValues(t); musicGain.gain.setValueAtTime(musicGain.gain.value, t); musicGain.gain.linearRampToValueAtTime(0.0001, t + 0.25); }
 }
-function musicEra(era){ mStyle = STYLES[themeOf(era).key]; }
+function musicEra(era){ mStyle = clubOn ? STYLES.club : STYLES[themeOf(era).key]; }
 
 /* ================= 상태 ================= */
 const $ = id => document.getElementById(id);
@@ -1285,8 +1323,12 @@ function applyTheme(era, announce){
   groundMat.emissiveMap = t.key === 'future' ? trackTex.future : null; groundMat.emissiveIntensity = 0;
   groundMat.needsUpdate = true;
   cloudMat.color.setHex(t.cloud);
-  stars.visible = !!t.stars;
+  stars.visible = !!t.stars || clubOn;
   dustColor = new THREE.Color(t.dust);
+  if (clubOn){   // 클럽: 보랏빛 밤하늘 · 분홍 조명
+    skyMat.uniforms.top.value.setHex(0x140632); skyMat.uniforms.bot.value.setHex(0x7a35b0); scene.fog.color.setHex(0x7a35b0);
+    hemi.color.setHex(0xf6e4ff); hemi.groundColor.setHex(0x7a55b0); sun.color.setHex(0xffd0f2); sideMat.color.setHex(0x43207a); cloudMat.color.setHex(0x8a55bd);
+  }
   buildBackdrop(t); if (typeof fxTheme === 'function') fxTheme(t);
   $('chap').textContent = `${era+1}장 · ${t.name}` + (isBossStage(era) ? ' · 보스' : '');
   if (announce){
@@ -2340,7 +2382,7 @@ let ambKind = 'stone';
 function fxTheme(t){
   ambKind = t.key; ambMat.color.setHex(AMB_COL[t.key][0]);
   sunRays.material.color.setHex(SUN_COL[t.key]); sunHalo.material.color.setHex(SUN_COL[t.key]);
-  sunRays.visible = sunHalo.visible = !t.stars;
+  sunRays.visible = sunHalo.visible = !t.stars && !clubOn;
   // 밝은 미래 도시는 빛 번짐을 약하게 (화면이 하얗게 뜨지 않게)
   if (bloomPass){ const B = { stone:[0.4, 0.93], castle:[0.45, 0.9], future:[0.18, 0.985], volcano:[0.35, 0.93] }[t.key]; bloomPass.strength = B[0]; bloomPass.threshold = B[1]; }
   sunHalo.material.opacity = t.key === 'future' ? 0.08 : 0.2; sunRays.material.opacity = t.key === 'future' ? 0.5 : 0.9;
@@ -2853,7 +2895,7 @@ function reset(cp){
   applyTheme(0, false);
   for (let z = 0; z > CFG.spawnZ; z -= 7) spawnDeco(z);
 }
-function showOnly(id){ ['startOv','storyOv','overOv','pauseOv','quizOv','rankOv','shopOv','misOv','carOv'].forEach(k => $(k).hidden = k !== id); }
+function showOnly(id){ ['startOv','storyOv','overOv','pauseOv','quizOv','rankOv','shopOv','misOv','carOv','partyOv'].forEach(k => $(k).hidden = k !== id); }
 
 /* 체크포인트: 세은이와 포도가 초코 자동차를 타고 화산으로 달려가요
    carT 남은 주행 시간(초). 주행 중에는 rocketT를 함께 채워 빠르고 부딪히지 않지만, 하늘이 아니라 길 위를 달려요 */
@@ -3130,7 +3172,7 @@ addEventListener('keydown', e => {
   if (m && state === 'play'){ e.preventDefault(); if (!e.repeat) act(m); }
   if (state === 'play' && !e.repeat){ if (e.code === 'KeyE') useUlt(); else if (e.code === 'KeyF') useWeapon(); }
   if (state === 'quiz'){ if (/^[0-9]$/.test(e.key)) quizKey(e.key); else if (e.key === 'Backspace') quizKey('del'); else if (e.key === 'Enter') quizKey('ok'); e.preventDefault(); return; }
-  if (e.key === 'Enter' && (state === 'ready' || state === 'over') && $('storyOv').hidden && $('carOv').hidden) state === 'over' ? restart() : start();
+  if (e.key === 'Enter' && (state === 'ready' || state === 'over') && $('storyOv').hidden && $('carOv').hidden && $('partyOv').hidden) state === 'over' ? restart() : start();
   if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') setPause(state === 'play');
 });
 // 스와이프
@@ -3280,6 +3322,48 @@ $('rankName').addEventListener('keydown', e => { e.stopPropagation(); if (e.key 
 document.querySelectorAll('.rankOpen').forEach(b => b.addEventListener('click', openRank));
 $('rankClose').addEventListener('click', () => showOnly($('rankOv').dataset.back || 'startOv'));
 $('againBtn').addEventListener('click', restart);
+/* ================= 저녁 7시 클럽 파티 (매일) =================
+   한국 시간 19~20시: 클럽 분위기 · 19시~자정 사이에 게임을 켜거나 하고 있으면 하루 한 번 초콜릿 선물이 자동으로 들어와요 */
+const PARTY = { from:19, clubEnd:20, gift:1000 };
+let partyForce = false, partyDone = '';
+const kst = () => { const d = new Date(Date.now() + 9*3600e3); return { h:d.getUTCHours(), day:d.toISOString().slice(0, 10) }; };
+const partyGot = day => { try { return partyDone === day || localStorage.getItem('tr_party') === day; } catch(e){ return partyDone === day; } };
+function giveGift(day){ partyDone = day; try { localStorage.setItem('tr_party', day); } catch(e){} wallet += PARTY.gift; saveWallet(); refreshWallet(); }
+function openParty(got){
+  $('danceA').src = FR.v.image.toDataURL(); $('danceB').src = PODO_F.run0.image.toDataURL();
+  $('partyGift').textContent = got ? `🎁 초콜릿 ${PARTY.gift.toLocaleString()}개를 받았어요!` : '오늘 선물은 이미 받았어요!';
+  $('partyWallet').textContent = walletText(); showOnly('partyOv');
+}
+// 3D: 미러볼과 천천히 도는 조명 줄기
+const disco = (() => {
+  const g = new THREE.Group(), ball = new THREE.Mesh(new THREE.SphereGeometry(2.2, 18, 12), new THREE.MeshPhongMaterial({ color:0xe8dcff, flatShading:true, shininess:120, specular:0xffffff, emissive:0x8a4ad0, emissiveIntensity:0.45, fog:false }));
+  g.add(ball); g.userData.ball = ball; g.userData.beams = [0xff4fc8, 0x35d6ff, 0xa06bff, 0xffc93c, 0x4dffb8, 0xff6f91].map((c, i) => {
+    const m = new THREE.Mesh(new THREE.ConeGeometry(2.6, 30, 14, 1, true), new THREE.MeshBasicMaterial({ color:c, transparent:true, opacity:0.13, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide, fog:false }));
+    m.geometry.translate(0, -15, 0); m.userData.i = i; g.add(m); return m; });
+  g.position.set(0, 14, -46); g.visible = false; scene.add(g); return g;
+})();
+function clubUpdate(dt){
+  if (!clubOn) return;
+  disco.userData.ball.rotation.y += dt*0.8;
+  disco.userData.beams.forEach(m => { const a = m.userData.i*1.047 + time*0.35; m.rotation.z = Math.cos(a)*1.15; m.rotation.x = Math.sin(a)*0.55; });
+  const h = (time*0.1) % 1; curbMat.color.setHSL(h, 1, 0.55); curbMat.emissive.setHSL(h, 1, 0.5); curbMat.emissiveIntensity = 0.85;
+}
+function setClub(on){
+  clubOn = on; $('club').hidden = !on; document.body.classList.toggle('clubOn', on); disco.visible = on;
+  applyTheme(eraIdx, false); if (mode !== 'boss') musicEra(eraIdx);
+}
+function partyTick(){
+  const { h, day } = kst(), on = partyForce || (h >= PARTY.from && h < PARTY.clubEnd);
+  if (on !== clubOn) setClub(on);
+  $('partyPill').textContent = on ? '🪩 지금은 클럽 파티 시간!' : h < PARTY.from ? `🪩 저녁 7시 파티! 초콜릿 ${PARTY.gift.toLocaleString()}개 선물` : '🪩 클럽 파티는 내일 저녁 7시에 또 열려요';
+  if (h < PARTY.from || partyGot(day)) return;
+  if (state === 'play'){   // 달리는 중이면 멈추지 않고 바로 선물
+    giveGift(day); SFX.gold(); showBanner('🪩 저녁 7시 클럽 파티!', `선물로 상점 초콜릿 ${PARTY.gift.toLocaleString()}개를 받았어요`); popup(`🎁 초콜릿 +${PARTY.gift.toLocaleString()}!`, '#ff9be0', true);
+  } else if (state === 'ready' && !$('startOv').hidden){ giveGift(day); openParty(true); }
+}
+$('partyGo').addEventListener('click', () => { audioOn(); SFX.win(); showOnly('startOv'); refreshWallet(); });
+if (TEST_HOST){ $('partyTest').hidden = false; $('partyTest').addEventListener('click', () => { partyForce = !partyForce; partyTick(); if (partyForce && !$('startOv').hidden) openParty(false); }); }
+setInterval(partyTick, 1000);
 $('carBtn').addEventListener('click', openCar);
 $('carMinus').addEventListener('click', () => { carPick--; renderCar(); }); $('carPlus').addEventListener('click', () => { carPick++; renderCar(); });
 $('carClose').addEventListener('click', () => { showOnly('startOv'); refreshWallet(); });
@@ -3431,7 +3515,7 @@ function update(dt){
   }
 
   fxUpdate(dt, move, playing);
-  podoUpdate(dt, move, playing); arsenalUpdate(dt, playing); carUpdate(dt, move, playing);
+  podoUpdate(dt, move, playing); arsenalUpdate(dt, playing); carUpdate(dt, move, playing); clubUpdate(dt);
   // 파티클
   for (let i = parts.length - 1; i >= 0; i--){
     const p = parts[i], u = p.userData;
@@ -3503,6 +3587,7 @@ reset(); applyGfx(); restore(); muteLabel(); refreshWallet();
 scene.traverse(o => { const m = o.material; if (m && m.map){ m.map.anisotropy = MAX_ANISO; m.map.needsUpdate = true; } });
 $('heroImg').src = FR.v.image.toDataURL();
 $('best').textContent = '최고 ' + best;
+partyTick();
 requestAnimationFrame(loop);
 }
 </script>
