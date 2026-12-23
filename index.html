@@ -330,12 +330,12 @@ const CFG = {
 // bossHp 먹깨비 체력 · bossIv 공격 간격 · warn 돌진 경고 시간 · score 점수 배수
 const DIFF = {
   easy:   { name:'쉬움',   info:'천천히 달리고 장애물과 먹깨비가 약해요 · 점수 ×0.7', spd:0.8, gap:1.25, one:0.25,  three:0,   special:0.5, grace:0.1, bossHp:0.7, bossIv:1.35, warn:1.3,  score:0.7 },
-  normal: { name:'보통',   info:'기본 속도예요. 먹깨비와 저팔계가 번갈아 나와요 · 점수 ×1',                 spd:1,   gap:1,    one:0,     three:1,   special:1,   grace:0,   bossHp:1,   bossIv:1,    warn:1,    score:1, pal:'alt' },
+  normal: { name:'보통',   info:'기본 속도예요. 먹깨비 사이에 저팔계가 한 번 나타나요 · 점수 ×1',                 spd:1,   gap:1,    one:0,     three:1,   special:1,   grace:0,   bossHp:1,   bossIv:1,    warn:1,    score:1, pal:'once' },
   hard:   { name:'어려움', info:'훨씬 빠르고, 먹깨비 대신 더 센 저팔계가 나와요 · 점수 ×1.5', spd:1.2, gap:0.88, one:-0.15, three:1.4, special:1.3, grace:0,   bossHp:1.3, bossIv:0.8,  warn:0.85, score:1.5, pal:true },
 };
 let diff = 'normal'; try { const d = localStorage.getItem('tr_diff'); if (Object.keys(DIFF).includes(d)) diff = d; } catch(e){}
 let DF = DIFF[diff];
-// pal: true면 늘 저팔계(어려움), 'alt'면 먹깨비 다음에 조금 약한 저팔계가 번갈아(보통), 없으면 먹깨비만(쉬움)
+// pal: true면 늘 저팔계(어려움), 'once'면 한 판에 한 번 랜덤한 차례에 조금 약한 저팔계(보통), 없으면 먹깨비만(쉬움)
 const PAL = { name:'저팔계', full:'저팔계 용우', size:1.15 };
 const PAL_LV = {   // hp 체력(첫 값 · 보스마다 더함 · 최대) · iv 공격 간격 · cd 필살기 간격 · n 연속 횟수 [평소, 화났을 때] · slow 경고 시간 배수
   hard: { hp:[55, 8, 80], iv:[2.7, 1.9, 0.85], cd:[6, 9],  n:[2, 3], slow:1,   dash:58, rageAt:0.5, add:500, rain:4 },
@@ -343,7 +343,9 @@ const PAL_LV = {   // hp 체력(첫 값 · 보스마다 더함 · 최대) · iv 
 };
 let isPal = false;   // 지금(또는 마지막) 보스가 저팔계인지: startBoss에서 정해요
 const PK = () => DF.pal === true ? PAL_LV.hard : PAL_LV.soft;
-const palNext = no => DF.pal === true || (DF.pal === 'alt' && no % 2 === 1);
+let palAt = 0;   // 보통: 이번 판에서 저팔계가 나올 차례 (첫 PAL_PICK번의 보스 중 하나, reset에서 뽑아요)
+const PAL_PICK = 3;
+const palNext = no => DF.pal === true || (DF.pal === 'once' && no === palAt);
 const bossName = (p = isPal) => p ? PAL.name : '먹깨비';
 
 /* ================= 스토리 ================= */
@@ -1647,7 +1649,7 @@ function spawnPortal(z){
   p.position.set(0, 0, z); portalZ = z;
 }
 function startBoss(){
-  isPal = palNext(bossNo); const nth = DF.pal === 'alt' ? (bossNo >> 1) + 1 : bossNo + 1;   // nth: 이 보스를 몇 번째 만나는지
+  isPal = palNext(bossNo); const nth = DF.pal === 'once' ? (isPal ? 1 : bossNo + (bossNo > palAt ? 0 : 1)) : bossNo + 1;   // nth: 이 보스를 몇 번째 만나는지
   bossAct = null; rage = false; specialCD = isPal ? PK().cd[0] : bossNo === 0 ? 14 : 10; laneStrip.visible = false; boss.material.color.setHex(0xffffff);
   mode = 'boss'; bossMax = isPal ? Math.min(PK().hp[2], PK().hp[0] + bossNo*PK().hp[1]) : Math.round((bossNo === 0 ? 30 : Math.min(40, 34 + bossNo*2))*DF.bossHp); bossHP = bossMax;
   bossAtk = 2.4; bombDone = false; wpCD = 1.5; bossPose = 'idle'; bossPoseT = 0;
@@ -2809,7 +2811,7 @@ setWeapon();
 
 /* ================= 게임 흐름 ================= */
 function reset(cp){
-  isPal = false;  volc = cp === true; cpBase = volc ? CP_SCORE : 0;
+  isPal = false; palAt = Math.random()*PAL_PICK|0;  volc = cp === true; cpBase = volc ? CP_SCORE : 0;
   for (let i = active.length - 1; i >= 0; i--) release(i);
   for (const p of parts){ scene.remove(p); (p.userData.t === 'd' ? dustPool : partPool).push(p); } parts.length = 0; fxClear(); resetPodo(); resetArsenal();
   speed = CFG.startSpeed*rideMult()*DF.spd; dist = 0; chocs = 0; golds = 0; nextRow = 28; nextDeco = 0; shake = 0; magnet = 0; crowDrop = 8; portalZ = null;
