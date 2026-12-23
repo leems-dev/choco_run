@@ -370,8 +370,8 @@ const THEMES = [
   { key:'future', name:'미래 도시', line:'로봇들이 초콜릿을 연료로 쓰기 전에 되찾자!',
     skyTop:0x2f7cff, skyBot:0xc4ecff, hemiS:0xffffff, hemiG:0x9aa8d0, sun:0xffffff, sunI:1.05, side:0x9fb4e0, curb:0x22c8f0, curbE:0.5, cloud:0xffffff, dust:'#bfe9ff', portal:0x7cff6b },
 ];
-// 체크포인트: 점수가 CP_SCORE에 닿으면 로켓을 타고 뒤에 보이던 화산으로! 보통 · 어려움은 다음부터 화산에서 CP_SCORE점으로 다시 달릴 수 있어요
-const CP_SCORE = 100000;
+// 체크포인트: 점수가 CP_SCORE에 닿으면 자동차를 타고 뒤에 보이던 화산으로! 보통 · 어려움은 다음부터 화산에서 CP_SCORE점으로 다시 달릴 수 있어요
+const CP_SCORE = 50000;
 const VOLC = { key:'volcano', name:'초코 화산', line:'용암이 부글부글! 뜨거운 초콜릿을 구해 줘!',
   skyTop:0x4a1c4e, skyBot:0xff9a5c, hemiS:0xffd9c0, hemiG:0x8a4a3a, sun:0xffb478, sunI:1.0, side:0x5a3a3a, curb:0xff6a2a, curbE:0.7, cloud:0x9a6a72, dust:'#ffb070', portal:0xff5a2a };
 let volc = false, cpBase = 0, cpGot = {};   // volc 화산에서 달리는 중 · cpBase 화산에서 시작한 판의 시작 점수 · cpGot 난이도별 도착 기록 (쉬움은 체크포인트 없음)
@@ -792,7 +792,7 @@ try {
 } catch(e){}
 // 테스트 게임(Claude 링크)만: 이 값을 바꿔 올리면 다음에 열 때 한 번 강화(무기 · 파워업)가 0단계로 돌아가요. 산 물건은 남아요
 const TEST_HOST = /(^|\.)claude(usercontent)?\.(ai|com)$/.test(location.hostname), TEST_UP_RESET = '2026-12-23-1';
-if (TEST_HOST) cpGot = { normal:1, hard:1 };   // 테스트 게임은 보통 · 어려움에서 화산(100,000점)부터 바로 출발할 수 있어요
+if (TEST_HOST) cpGot = { normal:1, hard:1 };   // 테스트 게임은 보통 · 어려움에서 화산(체크포인트)부터 바로 출발할 수 있어요
 try {
   if (TEST_HOST && localStorage.getItem('tr_test_up_reset') !== TEST_UP_RESET){
     UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0, w:{} };
@@ -1861,7 +1861,13 @@ function updatePowers(dt, playing, h){
     if (comboT > 0 && (comboT -= dt) <= 0) combo = 0;
     laneT += dt;
     if (mode === 'run' && (powerIn -= dt) <= 0){ powerReady = true; powerIn = rnd(20, 30); }
-    if (rocketT > 0){
+    if (carT > 0){
+      carT -= dt; rocketT = Math.max(0.01, carT); P.y = Math.max(0, P.y - 9*dt); P.vy = 0; P.slide = 0;
+      if (portalZ === null) nextEraAt = Math.max(nextEraAt, dist + 160);   // 주행 중에는 보스 · 포털이 끼어들지 않게
+      if (carT > 1.3 && (rocketChocT -= dt) <= 0){ spawnChoc(Math.round(1 + Math.sin(time*1.4)), -45, 0.95, false); rocketChocT = 0.16; }
+      if (carGo && carT <= CAR_ARRIVE) arriveVolcano();
+      if (carT <= 0){ carT = 0; rocketT = 0; P.y = 0; invT = Math.max(invT, 1.6); podo.visible = dog.st !== 'off'; popup('이제 달리자!', '#ffe2c2', true); }
+    } else if (rocketT > 0){
       rocketT -= dt;
       P.y += (4.2 - P.y) * Math.min(1, 4*dt); P.vy = 0; P.slide = 0;
       if ((flameT -= dt) <= 0){ burst(P.x, P.y + 0.1, 0.3, [0xffd23f, 0xff7a3d, 0xff3d3d], 2); flameT = 0.05; }
@@ -1873,7 +1879,7 @@ function updatePowers(dt, playing, h){
   if (bubble.visible){ bubble.position.set(P.x, P.y + h*0.55, 0.1); bubble.scale.setScalar(2.3 + Math.sin(time*6)*0.06); }
   const parts = [];
   if (shieldT > 0) parts.push(`🛡️ ${Math.ceil(shieldT)}`);
-  if (rocketT > 0) parts.push(`🚀 ${Math.ceil(rocketT)}`);
+  if (carT > 0) parts.push(`🚗 ${Math.ceil(carT)}`); else if (rocketT > 0) parts.push(`🚀 ${Math.ceil(rocketT)}`);
   if (dblT > 0) parts.push(`×2 ${Math.ceil(dblT)}`);
   const s = parts.join('  ');
   if (s !== pwLast){ $('pw').textContent = s; $('pw').hidden = !s; pwLast = s; }
@@ -2816,6 +2822,7 @@ setWeapon();
 
 /* ================= 게임 흐름 ================= */
 function reset(cp){
+  carT = 0; carGo = false; carSprite.visible = false;
   isPal = false; palAt = Math.random()*PAL_PICK|0;  volc = cp === true; cpBase = volc ? CP_SCORE : 0;
   for (let i = active.length - 1; i >= 0; i--) release(i);
   for (const p of parts){ scene.remove(p); (p.userData.t === 'd' ? dustPool : partPool).push(p); } parts.length = 0; fxClear(); resetPodo(); resetArsenal();
@@ -2832,13 +2839,52 @@ function reset(cp){
 }
 function showOnly(id){ ['startOv','storyOv','overOv','pauseOv','quizOv','rankOv','shopOv','misOv'].forEach(k => $(k).hidden = k !== id); }
 
-// 체크포인트 도착: 남은 장애물을 치우고 로켓으로 화산까지 날아가요
-function enterVolcano(){
-  volc = true; if (diff !== 'easy'){ cpGot[diff] = 1; try { localStorage.setItem('tr_cp', JSON.stringify(cpGot)); } catch(e){} }
-  for (let i = active.length - 1; i >= 0; i--) if (['obs', 'gate'].includes(active[i].userData.kind)) release(i);
-  curGate = null; rocketT = Math.max(rocketT, 5); rocketChocT = 0.4; P.slide = 0; slideQ = false; jumpBuf = 0; boostKick = 1; shake = 0.6; buzz(200);
-  applyTheme(eraIdx, true); SFX.portal(); SFX.win(); sayOn(seeunSay, '우와, 화산이다!');
-  showBanner(diff === 'easy' ? '🌋 초코 화산 도착!' : '🚩 체크포인트! 초코 화산', diff === 'easy' ? '로켓 타고 화산으로 슝!' : '로켓 타고 화산으로 슝! 이제 여기서부터 다시 달릴 수 있어요');
+/* 체크포인트: 세은이와 포도가 초코 자동차를 타고 화산으로 달려가요
+   carT 남은 주행 시간(초). 주행 중에는 rocketT를 함께 채워 빠르고 부딪히지 않지만, 하늘이 아니라 길 위를 달려요 */
+const CAR_TIME = 7, CAR_ARRIVE = 2.6, CAR_W = 2.7, CAR_H = CAR_W*210/260;   // 남은 시간이 CAR_ARRIVE가 되면 화산에 도착
+let carTex = null, carT = 0, carGo = false, carZ = 0, carHonk = 0;   // carGo: 이번 주행이 끝나기 전에 화산으로 바뀌어야 하는지
+function drawCar(g){
+  g.lineJoin = g.lineCap = 'round'; g.strokeStyle = OUT; g.lineWidth = 5;
+  const box = (x, y, w, h, q, c) => { g.fillStyle = c; rr(g, x, y, w, h, q); g.fill(); g.stroke(); };
+  // 조수석의 포도
+  g.save(); g.beginPath(); g.rect(130, 0, 130, 112); g.clip(); const dogImg = PODO_F.run0.image; g.drawImage(dogImg, 118, 8, 138, 138*dogImg.height/dogImg.width); g.restore();
+  g.lineWidth = 6; g.strokeStyle = '#dfe8f5'; g.beginPath(); g.moveTo(26, 104); g.lineTo(40, 76); g.moveTo(234, 104); g.lineTo(220, 76); g.stroke(); g.strokeStyle = OUT; g.lineWidth = 5;
+  [[22, 160], [194, 160]].forEach(([x, y]) => box(x, y, 44, 46, 10, '#2b2436'));   // 바퀴
+  box(8, 98, 244, 84, 26, '#e0213b'); box(26, 104, 208, 26, 12, '#ff5a6e');
+  g.lineWidth = 0.01; g.fillStyle = 'rgba(255,255,255,.45)'; rr(g, 40, 108, 120, 7, 4); g.fill(); g.lineWidth = 5;
+  [[20, 138], [204, 138]].forEach(([x, y]) => { box(x, y, 36, 20, 8, '#ffd23f'); });   // 뒷등
+  box(84, 136, 92, 30, 7, '#fff8ec'); g.fillStyle = OUT; g.font = '20px Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('초코 세은', 130, 152);
+  box(4, 172, 252, 16, 8, '#7a4a2a');   // 초콜릿 범퍼
+}
+const carSprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent:true, alphaTest:0.05 })); carSprite.center.set(0.5, 0); carSprite.scale.set(CAR_W, CAR_H, 1); carSprite.visible = false; scene.add(carSprite);
+function startCar(sec, go){
+  if (!carTex){ const [c, g] = canvas(260, 210), tx = new THREE.CanvasTexture(c), draw = () => { g.clearRect(0, 0, 260, 210); drawCar(g); tx.needsUpdate = true; }; draw(); if (document.fonts) document.fonts.ready.then(draw); carTex = carSprite.material.map = tx; carSprite.material.needsUpdate = true; }
+  for (let i = active.length - 1; i >= 0; i--) if (['obs', 'gate', 'power'].includes(active[i].userData.kind)) release(i);
+  curGate = null; carT = rocketT = sec; carGo = go; carZ = 0; carHonk = 0.5; rocketChocT = 0.4; P.vy = 0; P.slide = 0; slideQ = false; jumpBuf = 0; boostKick = 1; buzz(120);
+  tone(90, 260, 0.9, 'sawtooth', 0.09); tone(180, 420, 0.9, 'square', 0.03);   // 부르릉
+}
+function enterVolcano(){   // 점수 도착: 저장하고 자동차에 타요
+  if (carT > 0) return;
+  if (diff !== 'easy'){ cpGot[diff] = 1; try { localStorage.setItem('tr_cp', JSON.stringify(cpGot)); } catch(e){} }
+  startCar(CAR_TIME, true); SFX.win(); sayOn(seeunSay, '화산으로 출발!');
+  showBanner(diff === 'easy' ? '🚗 화산으로 출발!' : '🚩 체크포인트! 🚗 화산으로 출발!', '초코 자동차를 타고 저 멀리 화산까지 부릉부릉!');
+}
+function arriveVolcano(){
+  carGo = false; volc = true; applyTheme(eraIdx, true); SFX.portal(); shake = 0.4; sayOn(seeunSay, '우와, 화산이다!');
+  showBanner('🌋 초코 화산 도착!', diff === 'easy' ? '용암을 피해서 달려요!' : '이제 여기서부터 다시 달릴 수 있어요');
+}
+function carUpdate(dt, move, playing){
+  if (carT > 0){
+    const bob = Math.abs(Math.sin(time*22))*0.05;
+    carSprite.visible = true; carSprite.position.set(P.x, bob, 0.2); carSprite.material.rotation = -P.tilt*0.08;
+    if (pMat.map !== FR.v) pMat.map = FR.v;
+    pSprite.visible = true; pSprite.scale.set(P_H*FR.v.userData.aspect, P_H, 1); pSprite.position.set(P.x - 0.55, 0.5 + bob, 0.1); pMat.rotation = 0;
+    rideSprite.visible = podo.visible = podoTag.visible = false;
+    if (playing && Math.random() < 0.5) fxSpark(P.x + (Math.random() < 0.5 ? -0.9 : 0.9), 0.15, 0.6, [0xd8c8b8, 0xffffff], 1, 1, 0.8, 0.4, true);
+    if (playing && carHonk > 0 && (carHonk -= dt) <= 0){ [0, 0.2].forEach(d => { tone(440, 440, 0.13, 'square', 0.05, d); tone(554, 554, 0.13, 'square', 0.05, d); }); popup('빵빵!', '#ffd23f', true); }
+  } else if (carSprite.visible){   // 내린 뒤 자동차는 뒤로 지나가요
+    carZ += move; carSprite.position.z = 0.3 + carZ; if (carZ > 7) carSprite.visible = false;
+  }
 }
 // '화산부터 달리기'는 보통 · 어려움에만 있어요. 둘 중 하나에서 도착하면 둘 다 열려요
 const cpOpen = () => diff !== 'easy' && !!(cpGot.normal || cpGot.hard);
@@ -2851,6 +2897,7 @@ function start(cp){
   $('hud').hidden = false; $('pauseBtn').hidden = false; podoJoin();
   applyTheme(0, true); SFX.caw();
   musicEra(0); musicStart(true);
+  if (cp){ startCar(3.5, false); sayOn(seeunSay, '화산으로 부릉부릉!'); }
   if (cp) showBanner('🌋 초코 화산', `체크포인트에서 다시 출발! ${CP_SCORE.toLocaleString()}점부터 시작해요`);
   if (has('acc', 'helmet')){ shieldT = 10; popup('🪖 안전모 방패!', '#38c9ff'); }
 }
@@ -3198,7 +3245,7 @@ $('cpBtn').addEventListener('click', () => start(true)); $('cpBtn').addEventList
 function goHome(){ musicStop(); $('banner').style.opacity = 0; state = 'ready'; reset(); showOnly('startOv'); $('hud').hidden = $('pauseBtn').hidden = true; showCp(); restore(); refreshWallet(); }
 $('homeBtn').addEventListener('click', goHome);
 $('quitBtn').addEventListener('click', () => { if (state !== 'pause') return; bankRun(); saveRun(); goHome(); });   // 나가도 그때까지 모은 초콜릿은 저장
-// 테스트 게임(Claude 링크)에서만 보이는 버튼: 10만 점까지 가지 않고 화산을 확인
+// 테스트 게임(Claude 링크)에서만 보이는 버튼: 체크포인트 점수까지 가지 않고 화산을 확인
 if (TEST_HOST) $('cpTest').addEventListener('click', () => { if (state !== 'pause') return; setPause(false); if (mode === 'run' && !volc) enterVolcano(); });
 $('pauseBtn').addEventListener('click', () => setPause(true));
 $('resumeBtn').addEventListener('click', () => setPause(false));
@@ -3225,7 +3272,7 @@ function update(dt){
     if (magnet > 0) magnet -= dt;
     // 포털 등장 → 통과하면 다음 시대
     // 3의 배수 장 끝: 포털 대신 보스 먹깨비 등장 → 물리치면 포털
-    if (!volc && mode === 'run' && scoreNow() >= CP_SCORE) enterVolcano();
+    if (!volc && carT <= 0 && mode === 'run' && portalZ === null && scoreNow() >= CP_SCORE) enterVolcano();
     if (mode === 'run' && !bossPending() && portalZ === null && nextEraAt - dist < -CFG.spawnZ) spawnPortal(-(nextEraAt - dist));
     if (mode === 'run' && dist >= nextEraAt){
       if (bossPending()) startBoss();
@@ -3340,7 +3387,7 @@ function update(dt){
   }
 
   fxUpdate(dt, move, playing);
-  podoUpdate(dt, move, playing); arsenalUpdate(dt, playing);
+  podoUpdate(dt, move, playing); arsenalUpdate(dt, playing); carUpdate(dt, move, playing);
   // 파티클
   for (let i = parts.length - 1; i >= 0; i--){
     const p = parts[i], u = p.userData;
@@ -3356,7 +3403,7 @@ function update(dt){
     if (nextRow <= 0){
       const nearPortal = portalZ !== null && Math.abs((-(nextEraAt - dist)) - CFG.spawnZ) < 14;
       const nearBoss = bossPending() && nextEraAt - dist < -CFG.spawnZ + 18;
-      if (!nearPortal && !nearBoss && mode === 'run'){
+      if (!nearPortal && !nearBoss && mode === 'run' && carT <= 1){
         if (gateIn <= 0 && rocketT <= 0){ spawnGate(CFG.spawnZ); gateIn = rnd(320, 460); }   // 산수 문
         else spawnRow(CFG.spawnZ);
       }
