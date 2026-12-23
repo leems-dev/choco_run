@@ -336,7 +336,7 @@ const DIFF = {
 let diff = 'normal'; try { const d = localStorage.getItem('tr_diff'); if (Object.keys(DIFF).includes(d)) diff = d; } catch(e){}
 let DF = DIFF[diff];
 // pal: true면 늘 저팔계(어려움), 'once'면 한 판에 한 번 랜덤한 차례에 조금 약한 저팔계(보통), 없으면 먹깨비만(쉬움)
-const PAL = { name:'저팔계', full:'저팔계 용우', size:1.15 };
+const PAL = { name:'저팔계', full:'저팔계 용우', size:1.15, gift:2000 };   // gift: 이기면 상점 초콜릿으로 바로 받는 개수
 const PAL_LV = {   // hp 체력(첫 값 · 보스마다 더함 · 최대) · iv 공격 간격 · cd 필살기 간격 · n 연속 횟수 [평소, 화났을 때] · slow 경고 시간 배수
   hard: { hp:[55, 8, 80], iv:[2.7, 1.9, 0.85], cd:[6, 9],  n:[2, 3], slow:1,   dash:58, rageAt:0.5, add:500, rain:4 },
   soft: { hp:[40, 4, 56], iv:[3.1, 2.4, 0.92], cd:[9, 13], n:[1, 2], slow:1.3, dash:50, rageAt:0.4, add:400, rain:3 },
@@ -1691,6 +1691,7 @@ function bossHit(n = 1){
 function bossDefeated(){
   mode = 'bossOut'; bossOutT = 0; bossNo++; RUN.boss++; bossAct = null; laneStrip.visible = false;
   const add = (isPal ? PK().add : 300) * bossNo; bonus += add;
+  if (isPal){ wallet += PAL.gift; RUN.gift += PAL.gift; saveWallet(); setTimeout(() => { popup(`🍫 초콜릿 ${PAL.gift.toLocaleString()}개 획득!`, '#ffd23f', true); SFX.gold(); }, 500); }
   for (let i = active.length - 1; i >= 0; i--){
     const o = active[i];
     if (String(o.userData.key).startsWith('boss_') && o.position.z < -3){ burst(o.position.x, 1, o.position.z, [0xffffff, 0xff7fb0], 6); release(i); }
@@ -1698,7 +1699,7 @@ function bossDefeated(){
   [0, 1, 2].forEach(l => spawnChocLine(l, -14 - l*5, 5, false));
   spawnChoc(1, -36, 0.95, true);
   $('bossHud').hidden = true;
-  showBanner(`${bossName()}를 물리쳤다!`, `${isPal ? '저팔계 용우: "으윽, 대단한걸! 다음엔 안 봐준다!"' : '먹깨비: "으앙~ 다음엔 꼭 다 먹을 거야!"'}  보너스 +${add}점`);
+  showBanner(`${bossName()}를 물리쳤다!`, `${isPal ? '저팔계 용우: "으윽, 대단한걸! 다음엔 안 봐준다!"' : '먹깨비: "으앙~ 다음엔 꼭 다 먹을 거야!"'}  보너스 +${add}점${isPal ? ` · 초콜릿 +${PAL.gift.toLocaleString()}개` : ''}`);
   SFX.win(); musicEra(eraIdx);
 }
 function updateBoss(dt, playing){
@@ -1759,7 +1760,7 @@ function updateBoss(dt, playing){
 
 /* ================= 재미 요소: 콤보 · 아슬아슬 · 파워업 · 산수 문 · 특수 장애물 · 보스 필살기 ================= */
 const RUN = {};   // 한 판 기록 (미션 진행에 사용)
-function runReset(){ Object.assign(RUN, { chocs:0, gates:0, power:0, maxCombo:0, near:0, boss:0, revive:0 }); }
+function runReset(){ Object.assign(RUN, { chocs:0, gates:0, power:0, maxCombo:0, near:0, boss:0, revive:0, gift:0 }); }
 runReset();
 let combo = 0, comboT = 0, laneT = 9;
 let shieldT = 0, rocketT = 0, dblT = 0, rocketChocT = 0, flameT = 0, rk = 0, boostKick = 0;
@@ -2957,7 +2958,7 @@ function finishGame(type){
   saveRun();
   setTimeout(() => {
     const f = $('final'); f.textContent = '';
-    [['점수', score + (isBest ? '  최고 기록!' : '')], ['난이도', DF.name], ['거리', Math.floor(dist) + ' m'], ['초콜릿', chocs + (golds ? ` (황금 ${golds})` : '')], ['상점 초콜릿', `+${pocket}`], ['최대 콤보', RUN.maxCombo], ['산수 문 정답', RUN.gates + '번'], ['물리친 보스', bossNo], ['산수로 부활', revives + '번'], ['도착한 시대', `${eraIdx+1}장 · ${themeOf(eraIdx).name}`]]
+    [['점수', score + (isBest ? '  최고 기록!' : '')], ['난이도', DF.name], ['거리', Math.floor(dist) + ' m'], ['초콜릿', chocs + (golds ? ` (황금 ${golds})` : '')], ['상점 초콜릿', `+${(pocket + RUN.gift).toLocaleString()}`], ['최대 콤보', RUN.maxCombo], ['산수 문 정답', RUN.gates + '번'], ['물리친 보스', bossNo], ['산수로 부활', revives + '번'], ['도착한 시대', `${eraIdx+1}장 · ${themeOf(eraIdx).name}`]]
       .forEach(([k, v]) => { const a = document.createElement('div'); a.textContent = k; const b = document.createElement('span'); b.textContent = v; f.append(a, b); });
     const pct = restore();
     $('overTitle').textContent = endingNow ? '세은이가 시계탑을 고쳤어요!' : mode === 'boss' ? `${bossName()}에게 당했어요!` : '세은이가 까마귀를 놓쳤어요!';
