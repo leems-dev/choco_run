@@ -70,6 +70,12 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 .hero b{display:block;color:var(--acc);font-weight:400;font-size:20px}
 .hero span{font-size:14px;opacity:.92}
 @media(max-height:680px){.keys,.note{display:none}}
+/* 난이도 고르기 */
+.diffBox{width:min(380px,92vw)}
+.diffRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:999px;background:rgba(20,13,46,.55)}
+.diffRow button{font-size:18px;min-height:44px;padding:6px 4px;background:transparent;color:#fff;box-shadow:none}
+.diffRow button.on{background:#7fe3ff;color:#10304a}
+#diffInfo{margin-top:6px;font-size:14px;color:#cfeeff}
 /* 재미 요소 */
 .say{position:absolute;top:19%;max-width:46%;display:flex;align-items:center;gap:6px;padding:5px 12px 5px 5px;border-radius:20px;background:#fff4fb;border:3px solid #ff6fae;color:#2b1d5c;font-size:clamp(16px,4.4vw,24px);line-height:1.15;pointer-events:none;opacity:0;transition:opacity .2s,transform .28s cubic-bezier(.3,1.6,.5,1);box-shadow:0 4px 12px rgba(0,0,0,.18);z-index:3}
 .say img{width:40px;height:48px;object-fit:contain;flex:none}
@@ -204,6 +210,14 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
   <div class="ov" id="startOv">
     <h1><small>시간 도둑을 쫓아라</small>초코 타임 러너</h1>
     <div class="hero"><img id="heroImg" alt="주인공 세은 캐릭터"><div><b>주인공 · 세은</b><span>초콜릿을 세상에서 제일 좋아하는 시간 마을의 꼬마 달리기 선수</span></div></div>
+    <div class="diffBox"><div class="diffRow" id="diffRow" role="group" aria-label="난이도 고르기"></div><div id="diffInfo" aria-live="polite"></div></div>
+    <div class="row">
+      <button id="startBtn">달리기 시작</button>
+      <button id="storyBtn" class="ghost">이야기 보기</button>
+      <button class="ghost rankOpen">랭킹 보기</button>
+      <button class="ghost shopOpen">초콜릿 상점</button>
+      <button class="ghost misOpen">오늘의 미션</button>
+    </div>
     <p>틱톡 까마귀가 코코아 시계탑의 태엽을 훔쳐 갔어요. 세은이와 함께 시대 곳곳에 흩어진 초콜릿을 되찾아 주세요.</p>
     <div class="meter"><div><span class="rLbl">시계탑 복구율</span><span id="restoreTxt">0%</span></div><div class="bar"><i id="restoreBar"></i></div></div>
     <div class="walletTxt"></div>
@@ -217,13 +231,6 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
       <b>무기 (F)</b><span>상점에서 사면 먹깨비와 싸울 때 발사!</span>
       <b>탈것</b><span>상점에서 사서 타면 더 빨리 달려요 (거리 점수도 쑥쑥)</span>
       <b>3 · 6 · 9장 끝</b><span>보스 먹깨비 등장! 초코 폭탄을 주워 맞히기</span>
-    </div>
-    <div class="row">
-      <button id="startBtn">달리기 시작</button>
-      <button id="storyBtn" class="ghost">이야기 보기</button>
-      <button class="ghost rankOpen">랭킹 보기</button>
-      <button class="ghost shopOpen">초콜릿 상점</button>
-      <button class="ghost misOpen">오늘의 미션</button>
     </div>
     <div class="row"><button class="ghost musicT">음악 켬</button><button class="ghost sfxT">효과음 켬</button></div>
   </div>
@@ -316,6 +323,16 @@ const CFG = {
   goal: 1000,        // 시계탑 복구에 필요한 누적 초콜릿
   magnetTime: 6,
 };
+// 난이도: 보통(전부 1)이 원래 게임이에요. 부활 문제는 모든 난이도에서 똑같아요
+// spd 달리기 속도 · gap 장애물 줄 사이 시간 · one 한 칸만 막는 줄이 더 나올 확률 · three 세 칸을 막는 줄 · special 특수 장애물 · grace 충돌 여유
+// bossHp 먹깨비 체력 · bossIv 공격 간격 · warn 돌진 경고 시간 · score 점수 배수
+const DIFF = {
+  easy:   { name:'쉬움',   info:'천천히 달리고 장애물과 먹깨비가 약해요 · 점수 ×0.7', spd:0.8, gap:1.25, one:0.25,  three:0,   special:0.5, grace:0.1, bossHp:0.7, bossIv:1.35, warn:1.3,  score:0.7 },
+  normal: { name:'보통',   info:'기본 속도와 장애물이에요 · 점수 ×1',                 spd:1,   gap:1,    one:0,     three:1,   special:1,   grace:0,   bossHp:1,   bossIv:1,    warn:1,    score:1 },
+  hard:   { name:'어려움', info:'훨씬 빠르고 장애물이 많고 먹깨비가 세요 · 점수 ×1.5', spd:1.2, gap:0.88, one:-0.15, three:1.4, special:1.3, grace:0,   bossHp:1.3, bossIv:0.8,  warn:0.85, score:1.5 },
+};
+let diff = 'normal'; try { const d = localStorage.getItem('tr_diff'); if (Object.keys(DIFF).includes(d)) diff = d; } catch(e){}
+let DF = DIFF[diff];
 
 /* ================= 스토리 ================= */
 const STORY = [
@@ -1216,7 +1233,7 @@ function applyTheme(era, announce){
 // 생성 위치(z)에 도착할 때의 시대 모양으로 만든다
 const bossPending = () => isBossStage(eraIdx) && !bossDone;
 const eraAtSpawn = () => (nextEraAt - dist < -CFG.spawnZ && !bossPending()) ? eraIdx + 1 : eraIdx;
-const speedAt = d => Math.min(CFG.maxSpeed, CFG.startSpeed + CFG.speedGain * d / (d + CFG.speedHalf)) * (1 + 0.04*Math.min(3, ends));   // 회차마다 4%씩 빨라져요
+const speedAt = d => Math.min(CFG.maxSpeed, CFG.startSpeed + CFG.speedGain * d / (d + CFG.speedHalf)) * (1 + 0.04*Math.min(3, ends))*DF.spd;   // 회차마다 4%씩 빨라져요
 
 function spawnChoc(lane, z, y, gold){
   const c = take(gold ? 'gold' : 'choc', () => buildChoc(gold));
@@ -1233,9 +1250,9 @@ function spawnChocLine(lane, z, n, arc){
 }
 function spawnRow(z){
   const tk = themeOf(eraAtSpawn()).key;
-  if (dist > 200 && Math.random() < Math.min(0.26, 0.12 + 0.02*eraAtSpawn())){ spawnSpecial(tk, z); return; }   // 시대별 특수 장애물
+  if (dist > 200 && Math.random() < Math.min(0.26, 0.12 + 0.02*eraAtSpawn())*DF.special){ spawnSpecial(tk, z); return; }   // 시대별 특수 장애물
   const types = [null, null, null];
-  const e = eraAtSpawn(), p1 = Math.max(0.25, 0.5 - 0.04*e), p3 = Math.min(0.22, 0.04 + 0.025*e);
+  const e = eraAtSpawn(), p1 = Math.max(0.25, 0.5 - 0.04*e) + DF.one, p3 = Math.min(0.22, 0.04 + 0.025*e)*DF.three;
   const r0 = Math.random(), count = r0 < p1 ? 1 : r0 < 1 - p3 ? 2 : 3;
   const lanes = [0,1,2].sort(() => Math.random() - 0.5).slice(0, count);
   let blocks = 0;
@@ -1534,7 +1551,7 @@ function spawnPortal(z){
 }
 function startBoss(){
   bossAct = null; rage = false; specialCD = bossNo === 0 ? 14 : 10; laneStrip.visible = false; boss.material.color.setHex(0xffffff);
-  mode = 'boss'; bossMax = bossNo === 0 ? 30 : Math.min(40, 34 + bossNo*2); bossHP = bossMax;
+  mode = 'boss'; bossMax = Math.round((bossNo === 0 ? 30 : Math.min(40, 34 + bossNo*2))*DF.bossHp); bossHP = bossMax;
   bossAtk = 2.4; bombDone = false; wpCD = 1.5; bossPose = 'idle'; bossPoseT = 0;
   boss.visible = true; boss.material.rotation = 0; boss.scale.set(BOSS_W, BOSS_H, 1);
   boss.position.set(0, 0, -95);
@@ -1595,7 +1612,7 @@ function updateBoss(dt, playing){
     boss.position.y = Math.abs(Math.sin(time*(rage ? 7 : 4)))*0.25;
     boss.material.color.setHex(rage ? 0xffbcbc : 0xffffff);
     if (playing){
-      const iv = bossNo === 0 ? 4.0 : Math.max(2.0, (3.0 - 0.12*bossNo) * (rage ? 0.92 : 1));
+      const iv = DF.bossIv*(bossNo === 0 ? 4.0 : Math.max(2.0, (3.0 - 0.12*bossNo) * (rage ? 0.92 : 1)));
       if (!rage && bossHP <= bossMax*0.4){ rage = true; popup(bossNo === 0 ? '먹깨비가 화났어요!' : '먹깨비가 화났어요! 더 빨라져요!', '#ff5a6e', true); SFX.bossIn(); }
       if (bossAct) runBossAct(dt, iv);
       else if ((specialCD -= dt) <= 0 && bossAtk > 0.9) startBossAct();
@@ -1864,7 +1881,7 @@ function startBossAct(){
   const kinds = bossNo === 0 ? ['charge'] : ['charge', 'rain']; if (bossNo >= 2) kinds.push('double');
   const k = kinds[Math.random()*kinds.length|0];
   if (k === 'charge' || k === 'double'){
-    bossAct = { k:'warn', t:bossNo === 0 ? 2.2 : Math.max(1.4, 1.8 - 0.1*bossNo), lane:P.lane, hit:false, left:k === 'double' ? 2 : 1 };
+    bossAct = { k:'warn', t:DF.warn*(bossNo === 0 ? 2.2 : Math.max(1.4, 1.8 - 0.1*bossNo)), lane:P.lane, hit:false, left:k === 'double' ? 2 : 1 };
     laneStrip.position.x = CFG.lanes[P.lane]; laneStrip.visible = true;
     popup('먹깨비 돌진! 옆으로 피해요!', '#ff5a6e', true); tone(880, 440, 0.25, 'square', 0.06); tone(880, 440, 0.25, 'square', 0.06, 0.3);
   } else {
@@ -1886,7 +1903,7 @@ function runBossAct(dt, iv){
     if (boss.position.z > 9){ a.k = 'back'; laneStrip.visible = false; if (!a.hit && state === 'play') popup(`잘 피했어요! +${addBonus(50)}`, '#7cd957'); }
   } else if (a.k === 'back'){
     if (a.left > 1 && Math.abs(boss.position.z - CFG.bossZ) < 6){   // 연속 돌진: 지금 있는 레인으로 한 번 더
-      a.left--; a.k = 'warn'; a.t = 1.5; a.lane = P.lane; a.hit = false;
+      a.left--; a.k = 'warn'; a.t = 1.5*DF.warn; a.lane = P.lane; a.hit = false;
       laneStrip.position.x = CFG.lanes[P.lane]; laneStrip.visible = true; popup('한 번 더 돌진!', '#ff5a6e', true); tone(880, 440, 0.2, 'square', 0.06);
     } else if (Math.abs(boss.position.z - CFG.bossZ) < 1.5){ bossAct = null; specialCD = bossNo === 0 ? rnd(16, 20) : Math.max(9, rnd(11, 14) - bossNo*0.4); bossAtk = Math.min(bossAtk, iv*0.6); }
   } else if (a.k === 'rain'){
@@ -2631,7 +2648,7 @@ setWeapon();
 function reset(){
   for (let i = active.length - 1; i >= 0; i--) release(i);
   for (const p of parts){ scene.remove(p); (p.userData.t === 'd' ? dustPool : partPool).push(p); } parts.length = 0; fxClear(); resetPodo(); resetArsenal();
-  speed = CFG.startSpeed*rideMult(); dist = 0; chocs = 0; golds = 0; nextRow = 28; nextDeco = 0; shake = 0; magnet = 0; crowDrop = 8; portalZ = null;
+  speed = CFG.startSpeed*rideMult()*DF.spd; dist = 0; chocs = 0; golds = 0; nextRow = 28; nextDeco = 0; shake = 0; magnet = 0; crowDrop = 8; portalZ = null;
   eraIdx = 0; nextEraAt = CFG.eraEvery;
   revives = 0; invT = 0; quiz = null; pSprite.visible = true;
   runReset(); combo = 0; comboT = 0; laneT = 9; shieldT = 0; rocketT = 0; rk = 0; boostKick = 0; dblT = 0; powerIn = 16; powerReady = false; gateIn = 260; curGate = null;
@@ -2733,8 +2750,9 @@ function revive(){
 $('qPad').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); quizKey(b.dataset.k || b.textContent); });
 $('qPad').addEventListener('click', e => { const b = e.target.closest('button'); if (b && e.detail === 0) quizKey(b.dataset.k || b.textContent); });   // 키보드(Enter/Space)로 누른 경우만
 // 이번 판에서 모은 초콜릿 · 미션 · 최고 기록을 더해요 (게임 끝 · 게임 나가기 공통)
+const scoreNow = () => Math.floor((Math.floor(dist) + chocs*10 + golds*50 + bonus)*DF.score);
 function bankRun(){
-  const score = Math.floor(dist) + chocs*10 + golds*50 + bonus, isBest = score > best;
+  const score = scoreNow(), isBest = score > best;
   const earn = Math.round((chocs + golds*5) * (has('acc', 'crown') ? 1.3 : 1)), pocket = Math.round(earn*SHOP_RATE);
   total += earn; wallet += pocket; const misGot = missionsAfterRun();
   if (isBest) best = score;
@@ -2759,7 +2777,7 @@ function finishGame(type){
   saveRun();
   setTimeout(() => {
     const f = $('final'); f.textContent = '';
-    [['점수', score + (isBest ? '  최고 기록!' : '')], ['거리', Math.floor(dist) + ' m'], ['초콜릿', chocs + (golds ? ` (황금 ${golds})` : '')], ['상점 초콜릿', `+${pocket}`], ['최대 콤보', RUN.maxCombo], ['산수 문 정답', RUN.gates + '번'], ['물리친 먹깨비', bossNo], ['산수로 부활', revives + '번'], ['도착한 시대', `${eraIdx+1}장 · ${themeOf(eraIdx).name}`]]
+    [['점수', score + (isBest ? '  최고 기록!' : '')], ['난이도', DF.name], ['거리', Math.floor(dist) + ' m'], ['초콜릿', chocs + (golds ? ` (황금 ${golds})` : '')], ['상점 초콜릿', `+${pocket}`], ['최대 콤보', RUN.maxCombo], ['산수 문 정답', RUN.gates + '번'], ['물리친 먹깨비', bossNo], ['산수로 부활', revives + '번'], ['도착한 시대', `${eraIdx+1}장 · ${themeOf(eraIdx).name}`]]
       .forEach(([k, v]) => { const a = document.createElement('div'); a.textContent = k; const b = document.createElement('span'); b.textContent = v; f.append(a, b); });
     const pct = restore();
     $('overTitle').textContent = endingNow ? '세은이가 시계탑을 고쳤어요!' : mode === 'boss' ? '먹깨비에게 당했어요!' : '세은이가 까마귀를 놓쳤어요!';
@@ -2880,6 +2898,18 @@ addEventListener('pointerup', endTouch);
 addEventListener('pointercancel', endTouch);
 wrap.addEventListener('click', e => { if (performance.now() < suppressClick && e.target.closest('button')){ e.stopPropagation(); e.preventDefault(); } }, true);
 $('startBtn').addEventListener('click', start);
+// 난이도 고르기 (첫 화면) · 고른 난이도는 기억해요
+function setDiff(k){
+  diff = k; DF = DIFF[k]; try { localStorage.setItem('tr_diff', k); } catch(e){}
+  [...$('diffRow').children].forEach(b => { const on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  $('diffInfo').textContent = DF.info;
+}
+Object.keys(DIFF).forEach(k => {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = DIFF[k].name; b.dataset.k = k;
+  b.addEventListener('click', () => setDiff(k)); b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
+  $('diffRow').append(b);
+});
+setDiff(diff);
 
 /* ================= 랭킹 =================
    RANK_ONLINE에 Firebase(Firestore) 프로젝트 값을 넣으면 모두가 함께 보는 온라인 랭킹,
@@ -3109,7 +3139,7 @@ function update(dt){
       updateSpecial(o, u, dt);
       if (o.position.y > 0){ o.position.y = Math.max(0, o.position.y - 9*dt); if (u.spin) u.spin.forEach(d => d.rotation.y += dt*8); }
       const b = HIT[u.type], dx = u.wide ? 0 : Math.abs(o.position.x - P.x);
-      if (!(u.blink && !u.on) && rocketT <= 0 && Math.abs(o.position.z) < (b.d + 0.5)/2 && dx < (b.w + P_W)/2 - CFG.hitGrace && P.y < b.y1 - CFG.hitGrace*0.5 && P.y + h > b.y0 + CFG.hitGrace*0.5){
+      if (!(u.blink && !u.on) && rocketT <= 0 && Math.abs(o.position.z) < (b.d + 0.5)/2 && dx < (b.w + P_W)/2 - (CFG.hitGrace + DF.grace) && P.y < b.y1 - (CFG.hitGrace + DF.grace)*0.5 && P.y + h > b.y0 + (CFG.hitGrace + DF.grace)*0.5){
         if (invT <= 0 && !(u.type === 'low' && P.vy > 0) && hitObstacle(u.type, i)) continue;   // 낮은 장애물: 막 점프해서 올라가는 중이면 통과 (늦은 점프 구제)
       }
       if (!u.passed && o.position.z > 0.9){ u.passed = true; nearCheck(u, dx); }
@@ -3138,7 +3168,7 @@ function update(dt){
         if (gateIn <= 0 && rocketT <= 0){ spawnGate(CFG.spawnZ); gateIn = rnd(320, 460); }   // 산수 문
         else spawnRow(CFG.spawnZ);
       }
-      nextRow = speed * Math.max(CFG.rowTimeMin, CFG.rowTime - CFG.rowTimeStep*eraAtSpawn()) + Math.random()*5;
+      nextRow = speed * DF.gap * Math.max(CFG.rowTimeMin, CFG.rowTime - CFG.rowTimeStep*eraAtSpawn()) + Math.random()*5;
     }
     if (nextDeco <= 0){ spawnDeco(CFG.spawnZ); nextDeco = 7; }
   }
@@ -3155,7 +3185,7 @@ function update(dt){
 
   // HUD
   if (state !== 'ready'){
-    $('score').textContent = Math.floor(dist) + chocs*10 + golds*50 + bonus;
+    $('score').textContent = scoreNow();
     $('dist').textContent = Math.floor(dist) + ' m';
     $('chocs').lastChild.textContent = chocs + golds;
     $('best').textContent = '최고 ' + best;
