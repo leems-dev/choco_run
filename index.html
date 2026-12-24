@@ -184,6 +184,8 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 .wpStars{font-style:normal;font-size:15px;letter-spacing:1px;line-height:1.1;color:var(--acc)}
 .shopItem .wpGo{background:rgba(255,255,255,.18);color:#fff;box-shadow:none}
 .shopPrev .upBtn{background:#7fe3ff;color:#10304a;box-shadow:0 5px 0 #2f7fa8}
+.shopItem .upNext{color:#9fe8b0;opacity:1}
+.shopItem button{margin-top:auto}
 .lvup{animation:lvup .6s ease-out}
 @keyframes lvup{0%{transform:scale(.94);filter:brightness(1.9)}45%{transform:scale(1.04)}100%{transform:none;filter:none}}
 @media(prefers-reduced-motion:reduce){.lvup{animation:none}}
@@ -904,18 +906,19 @@ try {
     localStorage.setItem('tr_shop_reset', SHOP_RESET);
   }
 } catch(e){}
-let COS = { jersey:'blue', acc:'ribbon', ride:'none', shoe:'basic', dog:'bandana', weapon:'none', owned:['weapon:none', 'jersey:blue', 'acc:ribbon', 'ride:none', 'shoe:basic', 'dog:bandana'] }, UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0, w:{} };   // w: 무기별 강화 단계
+let COS = { jersey:'blue', acc:'ribbon', ride:'none', shoe:'basic', dog:'bandana', weapon:'none', owned:['weapon:none', 'jersey:blue', 'acc:ribbon', 'ride:none', 'shoe:basic', 'dog:bandana'] }, UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0, w:{}, i:{} };   // w: 무기별 강화 단계 · i: 다른 아이템 강화 단계 ('shoe:spring' 등)
 try {
   const c = JSON.parse(localStorage.getItem('tr_cos') || 'null'); if (c && JERSEYS[c.jersey] && Array.isArray(c.owned)){ COS = Object.assign(COS, c); ['weapon:none', 'jersey:blue', 'acc:ribbon', 'ride:none', 'shoe:basic', 'dog:bandana'].forEach(k => { if (!COS.owned.includes(k)) COS.owned.push(k); }); if (!COS.shoe) COS.shoe = 'basic'; if (!COS.dog) COS.dog = 'bandana'; }
   const u = JSON.parse(localStorage.getItem('tr_up') || 'null'); if (u) ['magnet','shield','rocket','podo','quiz'].forEach(k => UP[k] = Math.max(0, Math.min(2, u[k]|0)));
   if (u && u.w && typeof u.w === 'object') for (const k in u.w) UP.w[k] = Math.max(0, Math.min(5, u.w[k]|0));
+  if (u && u.i && typeof u.i === 'object') for (const k in u.i) UP.i[k] = Math.max(0, Math.min(5, u.i[k]|0));
 } catch(e){}
 // 테스트 게임(Claude 링크)만: 이 값을 바꿔 올리면 다음에 열 때 한 번 강화(무기 · 파워업)가 0단계로 돌아가요. 산 물건은 남아요
 const TEST_HOST = /(^|\.)claude(usercontent)?\.(ai|com)$/.test(location.hostname), TEST_UP_RESET = '2026-12-23-1';
 if (TEST_HOST) cpGot = { normal:1, hard:1, space:1 };   // 테스트 게임은 보통 · 어려움에서 화산 · 우주(체크포인트)부터 바로 출발할 수 있어요
 try {
   if (TEST_HOST && localStorage.getItem('tr_test_up_reset') !== TEST_UP_RESET){
-    UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0, w:{} };
+    UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0, w:{}, i:{} };
     localStorage.setItem('tr_up', JSON.stringify(UP)); localStorage.setItem('tr_test_up_reset', TEST_UP_RESET);
   }
 } catch(e){}
@@ -946,6 +949,28 @@ const wpShot = (id, i) => { const n = WEAPONS[id].shots, t = wpStat(id).total; r
 const wpPerk = id => { const n = WEAPONS[id].shots, t = wpStat(id); return `피해 ${t.total}${n > 1 ? ` (${n}연타)` : ''} · ${t.cd}초마다 발사`; };
 const wpStars = lv => '★'.repeat(lv) + '☆'.repeat(WP_MAX - lv);
 const has = (key, id) => COS[key] === id || (key === 'acc' && COS.acc === 'clock' && (id === 'star' || id === 'crown'));
+/* 아이템 강화: v는 0~5단계 값, t는 설명. 가격은 무기와 같은 비율(WP_COST)이고 실패는 없어요. 모양만 바뀌는 아이템은 강화가 없어요 */
+const ITEM_UP = {
+  'shoe:spring':  { v:[15, 17, 19, 21, 23, 25],          t:v => `점프가 ${v}% 더 높아요` },
+  'shoe:feather': { v:[55, 57, 59, 61, 63, 65],          t:v => `공중에서 ${v}% 천천히 내려와요` },
+  'shoe:magnet':  { v:[7, 8, 9, 10, 11, 12],             t:v => `${v}m 앞 옆 레인 초콜릿도 끌어와요` },
+  'acc:star':     { v:[1.3, 1.38, 1.46, 1.54, 1.62, 1.7], t:v => `초콜릿 줍는 범위 +${Math.round((v/0.85 - 1)*100)}%` },
+  'acc:cat':      { v:[2, 2.2, 2.4, 2.6, 2.8, 3],        t:v => `아슬아슬·나이스 보너스 ${v}배` },
+  'acc:flower':   { v:[3, 4, 5, 6, 7, 8],                t:v => `부활 문제 시간 +${v}초 (부활할수록 1초씩 줄어요)` },
+  'acc:puppy':    { v:[1, 1, 2, 2, 3, 3],                t:(v, lv) => `포도가 ${v}번 더 깨물어요` + (lv ? ` · 뼈다귀 ${lv*4}% 더 자주` : '') },
+  'acc:crown':    { v:[30, 34, 38, 42, 46, 50],          t:v => `판이 끝날 때 받는 초콜릿 +${v}%` },
+  'acc:helmet':   { v:[10, 12, 14, 16, 18, 20],          t:v => `출발할 때 방패 ${v}초` },
+  'acc:clock':    { v:[30, 34, 38, 42, 46, 50],          t:(v, lv) => `엔딩 보상! 줍는 범위 +${Math.round((ITEM_UP['acc:star'].v[lv]/0.85 - 1)*100)}% + 판 끝 초콜릿 +${v}%` },
+  'dog:cape':     { v:[5, 4.6, 4.2, 3.8, 3.4, 3],        t:v => `포도가 약 ${v}초마다 초콜릿을 물어와요` },
+  'dog:hat':      { v:[2, 2.2, 2.4, 2.6, 2.8, 3],        t:v => `포도가 물어오는 초콜릿 ${v}배` },
+  'dog:glasses':  { v:[12, 11, 10, 9, 8, 7],             t:v => `뼈다귀 없이도 ${v}초마다 보스를 깨물어요` },
+  'dog:wings':    { v:[0.5, 0.46, 0.42, 0.38, 0.34, 0.3], t:v => `포도가 보스에게 ${v}초 만에 날아가요` },
+};
+['skate', 'hover', 'cloud', 'rocket', 'ufo'].forEach(id => ITEM_UP['ride:' + id] = { v:[0, 2, 4, 6, 8, 10], t:(v, lv) => `속도 +${Math.round(RIDES[id].spd*100) + lv}%` + (v ? ` · 달리며 모은 상점 초콜릿 +${v}%` : '') });
+const itLv = k => UP.i[k] || 0;
+const itVal = (key, id) => { const lv = itLv(key === 'acc' && COS.acc === 'clock' ? 'acc:clock' : key + ':' + id); return ITEM_UP[key + ':' + id].v[lv]; };   // 시계탑 왕관은 자기 단계로 별 머리핀 · 왕관 힘을 써요
+const crownMult = () => has('acc', 'crown') ? 1 + itVal('acc', 'crown')/100 : 1;
+const catMult = () => has('acc', 'cat') ? itVal('acc', 'cat') : 1;
 const SHOES = { basic:['#ffffff', null], spring:['#ffe066', 'spring'], feather:['#bfe9ff', 'wing'], magnet:['#7a4a2a', 'magnet'] };
 function drawAcc(g, kind){
   g.strokeStyle = OUT; g.lineWidth = 2.5;
@@ -1158,7 +1183,8 @@ const RIDES = {
 };
 if (!RIDES[COS.ride]) COS.ride = 'none';
 if (!COS.owned.includes('ride:none')) COS.owned.push('ride:none');
-const rideMult = () => 1 + RIDES[COS.ride].spd;
+const rideMult = () => 1 + RIDES[COS.ride].spd + 0.01*itLv('ride:' + COS.ride);
+const rideChoc = () => COS.ride === 'none' ? 1 : 1 + itVal('ride', COS.ride)/100;   // 강화한 탈것: 상점 초콜릿을 더 받아요
 const RIDE_H = 0.62;
 function rr(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function drawRide(g, k){
@@ -1943,10 +1969,10 @@ function onChoc(o, gold){
 function nearCheck(u, dx){
   if (invT > 0 || rocketT > 0 || state !== 'play' || (u.blink && !u.on)) return;
   if (dx < 1.0){
-    if (u.type === 'low' && P.y > 0.05){ popup(`나이스 점프! +${addBonus(has('acc', 'cat') ? 20 : 10)}`, '#9fe8ff'); }
-    else if (u.type === 'high' && P.slide > 0){ popup(`나이스 슬라이드! +${addBonus(has('acc', 'cat') ? 20 : 10)}`, '#9fe8ff'); }
+    if (u.type === 'low' && P.y > 0.05){ popup(`나이스 점프! +${addBonus(Math.round(10*catMult()))}`, '#9fe8ff'); }
+    else if (u.type === 'high' && P.slide > 0){ popup(`나이스 슬라이드! +${addBonus(Math.round(10*catMult()))}`, '#9fe8ff'); }
   } else if (!u.wide && dx < 3.2 && laneT < 0.45){
-    RUN.near++; buzz(20); popup(`아슬아슬! +${addBonus(has('acc', 'cat') ? 40 : 20)}`, '#ff9ad5');
+    RUN.near++; buzz(20); popup(`아슬아슬! +${addBonus(Math.round(20*catMult()))}`, '#ff9ad5');
   }
 }
 // 방패가 있으면 한 번 막아 줌
@@ -2257,7 +2283,16 @@ const UP_PRICE = [200, 400];
 function walletText(){ return `🍫 내 초콜릿 ${wallet.toLocaleString()}개`; }
 let PREV = null, SEL = null;   // 미리보기 중인 꾸미기 · 고른 아이템
 const SHOP_KEYS = [['weapon', '무기 (먹깨비와 싸울 때 발사 버튼이 나와요)'], ['ride', '탈것 (타면 더 빨라져요)'], ['shoe', '신발 (특별한 힘이 있어요)'], ['acc', '머리 장식 (특별한 힘이 있어요)'], ['dog', '포도 옷 (포도에게 특별한 힘이 생겨요)'], ['jersey', '유니폼 색 (모양만 바뀌어요)']];
-function shopInfo(key, id){ const it = SHOP[key].find(x => x[0] === id); const wp = key === 'weapon' && id !== 'none', lv = wp ? wpLv(id) : 0; return { name:it[1] + (lv ? ` +${lv}` : ''), price:it[2], owned:COS.owned.includes(key + ':' + id), on:COS[key] === id, spd:key === 'ride' ? RIDES[id].spd : 0, perk:wp ? wpPerk(id) : PERK[key + ':' + id] || '' }; }
+// 강화 공통: 무기는 UP.w, 나머지는 UP.i
+const upCan = (key, id) => key === 'weapon' ? !!WEAPONS[id] : !!ITEM_UP[key + ':' + id];
+const upLv = (key, id) => key === 'weapon' ? wpLv(id) : itLv(key + ':' + id);
+const upCost = (key, id) => { if (key === 'weapon') return wpCost(id); const p = SHOP[key].find(x => x[0] === id)[2]; return Math.ceil((p > 0 ? p : 1000)*WP_COST[upLv(key, id)]/10)*10; };   // 엔딩 보상(가격 없음)은 1,000개짜리로 쳐요
+const upText = (key, id, lv = upLv(key, id)) => { const u = ITEM_UP[key + ':' + id]; return u.t(u.v[lv], lv); };
+function shopInfo(key, id){
+  const it = SHOP[key].find(x => x[0] === id), k = key + ':' + id, up = upCan(key, id), lv = up ? upLv(key, id) : 0;
+  return { name:it[1] + (lv ? ` +${lv}` : ''), price:it[2], owned:COS.owned.includes(k), on:COS[key] === id, up, lv, spd:key === 'ride' ? RIDES[id].spd + 0.01*lv : 0,
+    perk:key === 'weapon' ? (up ? wpPerk(id) : '') : key === 'ride' ? (lv ? `달리며 모은 상점 초콜릿 +${ITEM_UP[k].v[lv]}%` : '') : up ? upText(key, id) : PERK[k] || '' };
+}
 function drawPreview(){
   const c = $('prevCv'), g = c.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 200, 270);
   const gr = g.createRadialGradient(100, 150, 20, 100, 150, 120); gr.addColorStop(0, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
@@ -2279,17 +2314,20 @@ function drawPreview(){
   btn.hidden = false;
   btn.textContent = I.on ? '착용 중' : I.owned ? '착용하기' : I.price < 0 ? '🔒 시계탑을 고치면 받아요' : `🍫 ${I.price} 사고 착용`;
   btn.disabled = I.on || (!I.owned && (I.price < 0 || wallet < I.price));
-  if (SEL.key === 'weapon' && SEL.id !== 'none' && !I.owned){ ub.hidden = false; ub.disabled = true; ub.textContent = '🔒 사면 강화 가능'; }
-  if (SEL.key === 'weapon' && SEL.id !== 'none' && I.owned){ const max = wpLv(SEL.id) >= WP_MAX; ub.hidden = false; ub.disabled = max || wallet < wpCost(SEL.id); ub.textContent = max ? '강화 최대' : `강화 🍫 ${wpCost(SEL.id)}`; }
+  if (I.up){
+    const max = I.lv >= WP_MAX, cost = max ? 0 : upCost(SEL.key, SEL.id); ub.hidden = false; ub.disabled = !I.owned || max || wallet < cost;
+    ub.textContent = !I.owned ? '🔒 가지면 강화 가능' : max ? '강화 최대' : `강화 🍫 ${cost}`;
+  }
 }
 const SHOP_TABS = [['weapon', '무기'], ['ride', '탈것'], ['shoe', '신발'], ['acc', '머리'], ['dog', '포도 옷'], ['jersey', '유니폼'], ['up', '강화']];
-let shopTab = 'weapon', wpJust = '';   // wpJust: 방금 강화한 무기 (반짝 효과)
-function upgradeWeapon(id){
-  if (!COS.owned.includes('weapon:' + id) || wpLv(id) >= WP_MAX || wallet < wpCost(id)) return;
-  wallet -= wpCost(id); UP.w[id] = wpLv(id) + 1; saveWallet(); saveCos(); setWeapon(); buzz(40);
-  const lv = wpLv(id); if (lv >= WP_MAX) SFX.win(); else SFX.gold();
-  popup(lv >= WP_MAX ? `${WEAPONS[id].name} 최대 강화!` : `${WEAPONS[id].name} +${lv} 강화 성공!`, '#ffd23f', true);
-  wpJust = id; renderShop(); drawPreview(); wpJust = '';
+let shopTab = 'weapon', wpJust = '';   // wpJust: 방금 강화한 아이템 (반짝 효과)
+function upgradeItem(key, id){
+  if (!upCan(key, id) || !COS.owned.includes(key + ':' + id) || upLv(key, id) >= WP_MAX || wallet < upCost(key, id)) return;
+  wallet -= upCost(key, id); if (key === 'weapon') UP.w[id] = wpLv(id) + 1; else UP.i[key + ':' + id] = itLv(key + ':' + id) + 1;
+  saveWallet(); saveCos(); if (key === 'weapon') setWeapon(); buzz(40);
+  const lv = upLv(key, id), name = SHOP[key].find(x => x[0] === id)[1]; if (lv >= WP_MAX) SFX.win(); else SFX.gold();
+  popup(lv >= WP_MAX ? `${name} 최대 강화!` : `${name} +${lv} 강화 성공!`, '#ffd23f', true);
+  wpJust = key + ':' + id; renderShop(); drawPreview(); wpJust = '';
 }
 SHOP_TABS.forEach(([key, name]) => {
   const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.dataset.tab = key;
@@ -2310,7 +2348,8 @@ function renderShop(){
       const sp = document.createElement('span'); sp.textContent = (I.on ? '착용 중' : I.owned ? '보유 중' : I.price < 0 ? '🔒 시계탑 엔딩 보상' : `🍫 ${I.price}`) + (I.spd ? ` · 속도 +${Math.round(I.spd*100)}%` : '');
       if (I.perk){ const pk = document.createElement('i'); pk.className = 'perk'; pk.textContent = '✨ ' + I.perk; it.append(a, sp, pk); }
       if (!I.perk) it.append(a, sp);
-      if (key === 'weapon' && id !== 'none'){ const im = document.createElement('img'); im.className = 'wpImg'; im.alt = ''; im.src = getWeaponTex(id).image.toDataURL(); it.prepend(im); const st = document.createElement('i'); st.className = 'wpStars'; st.textContent = '강화 ' + wpStars(wpLv(id)); a.after(st); if (wpJust === id) it.classList.add('lvup'); }
+      if (key === 'weapon' && id !== 'none'){ const im = document.createElement('img'); im.className = 'wpImg'; im.alt = ''; im.src = getWeaponTex(id).image.toDataURL(); it.prepend(im); }
+      if (I.up){ const st = document.createElement('i'); st.className = 'wpStars'; st.textContent = '강화 ' + wpStars(I.lv); a.after(st); if (wpJust === key + ':' + id) it.classList.add('lvup'); }
       it.addEventListener('click', () => { PREV[key] = id; SEL = { key, id }; drawPreview(); renderShop(); });
       grid.append(it);
     });
@@ -2320,7 +2359,7 @@ function renderShop(){
   Object.keys(WEAPONS).forEach(id => {
     const own = COS.owned.includes('weapon:' + id);
     const lv = wpLv(id), max = lv >= WP_MAX, now = wpStat(id), nx = max ? now : wpStat(id, lv + 1);
-    const it = document.createElement('div'); it.className = 'shopItem' + (wpJust === id ? ' lvup' : '');
+    const it = document.createElement('div'); it.className = 'shopItem' + (wpJust === 'weapon:' + id ? ' lvup' : '');
     const im = document.createElement('img'); im.className = 'wpImg'; im.alt = ''; im.src = getWeaponTex(id).image.toDataURL();
     const a = document.createElement('b'); a.textContent = WEAPONS[id].name + (lv ? ` +${lv}` : '');
     const st = document.createElement('i'); st.className = 'wpStars'; st.textContent = wpStars(lv);
@@ -2328,8 +2367,23 @@ function renderShop(){
     const c = document.createElement('span'); c.textContent = max ? `${now.cd}초마다 발사` : `발사 ${now.cd}초 → ${nx.cd}초`;
     const b = document.createElement('button'); b.textContent = max ? '최대' : `강화 🍫 ${wpCost(id)}`; b.disabled = max || wallet < wpCost(id);
     if (!own){ b.textContent = '🔒 무기 사러 가기'; b.disabled = false; b.className = 'wpGo'; }
-    b.addEventListener('click', () => { if (own) return upgradeWeapon(id); shopTab = 'weapon'; PREV.weapon = id; SEL = { key:'weapon', id }; renderShop(); drawPreview(); $('shopList').scrollTop = 0; });
+    b.addEventListener('click', () => { if (own) return upgradeItem('weapon', id); shopTab = 'weapon'; PREV.weapon = id; SEL = { key:'weapon', id }; renderShop(); drawPreview(); $('shopList').scrollTop = 0; });
     it.append(im, a, st, d, c, b); wg.append(it);
+  });
+  [['ride', '탈것'], ['shoe', '신발'], ['acc', '머리 장식'], ['dog', '포도 옷']].forEach(([key, title]) => {
+    const g2 = section(title + ' 강화');
+    SHOP[key].filter(([id]) => upCan(key, id)).forEach(([id, name, price]) => {
+      const own = COS.owned.includes(key + ':' + id), lv = upLv(key, id), max = lv >= WP_MAX, cost = max ? 0 : upCost(key, id);
+      const it = document.createElement('div'); it.className = 'shopItem' + (wpJust === key + ':' + id ? ' lvup' : '');
+      const a = document.createElement('b'); a.textContent = name + (lv ? ` +${lv}` : '');
+      const st = document.createElement('i'); st.className = 'wpStars'; st.textContent = wpStars(lv);
+      const d = document.createElement('span'); d.textContent = upText(key, id);
+      const b = document.createElement('button'); it.append(a, st, d);
+      if (!max){ const n = document.createElement('span'); n.className = 'upNext'; n.textContent = '→ ' + upText(key, id, lv + 1); it.append(n); }
+      if (own){ b.textContent = max ? '최대' : `강화 🍫 ${cost}`; b.disabled = max || wallet < cost; b.addEventListener('click', () => upgradeItem(key, id)); }
+      else { b.className = 'wpGo'; b.textContent = price < 0 ? '🔒 엔딩 보상' : '🔒 사러 가기'; b.addEventListener('click', () => { shopTab = key; PREV[key] = id; SEL = { key, id }; renderShop(); drawPreview(); $('shopList').scrollTop = 0; }); }
+      it.append(b); g2.append(it);
+    });
   });
   const grid = section('파워업 강화');
   SHOP.up.forEach(([id, name]) => {
@@ -2349,7 +2403,7 @@ $('prevBtn').addEventListener('click', () => {
   COS[key] = id; saveCos(); if (key === 'ride') setRide(); else if (key === 'dog') rebuildPodo(); else if (key === 'weapon') setWeapon(); else rebuildFrames();
   renderShop(); drawPreview();
 });
-$('prevUp').addEventListener('click', () => { if (SEL && SEL.key === 'weapon' && SEL.id !== 'none') upgradeWeapon(SEL.id); });
+$('prevUp').addEventListener('click', () => { if (SEL) upgradeItem(SEL.key, SEL.id); });
 $('prevReset').addEventListener('click', () => { PREV = { jersey:COS.jersey, acc:COS.acc, ride:COS.ride, shoe:COS.shoe, dog:COS.dog, weapon:COS.weapon }; SEL = null; renderShop(); drawPreview(); });
 function openShop(){ PREV = { jersey:COS.jersey, acc:COS.acc, ride:COS.ride, shoe:COS.shoe, dog:COS.dog, weapon:COS.weapon }; SEL = null; shopTab = 'weapon'; showOnly('shopOv'); renderShop(); drawPreview(); $('shopList').scrollTop = 0; }
 
@@ -2726,14 +2780,14 @@ function podoUpdate(dt, move, playing){
   // 뼈다귀 등장 (보스전 중, 한 번에 하나)
   if (playing && mode === 'boss' && !bossBusy() && dog.queue < 3){   // 앞 뼈다귀가 아직 길 위에 있어도 다음 뼈다귀가 나와요
     if (podoSeen !== bossNo + 1){ podoSeen = bossNo + 1; boneCD = 2; }
-    if ((boneCD -= dt) <= 0){ spawnBone(); boneCD = rnd(2.5, 3.5); }
+    if ((boneCD -= dt) <= 0){ spawnBone(); boneCD = rnd(2.5, 3.5)*(has('acc', 'puppy') ? 1 - 0.04*itLv('acc:puppy') : 1); }
   }
   if (dog.st === 'off') return;
   dog.t += dt;
   const bx = boss.position.x, bz = boss.position.z;
   let pose = ((time*10)|0) % 2 ? 'run1' : 'run0';
   // 선글라스: 보스전에서 뼈다귀 없이도 12초마다 스스로 출동
-  if (playing && mode === 'boss' && has('dog', 'glasses') && dogFree() && (dog.cd -= dt) <= 0){ dog.cd = 12; sayOn(podoSay, '멍! 내가 알아서 갈게!'); callPodo(); }
+  if (playing && mode === 'boss' && has('dog', 'glasses') && dogFree() && (dog.cd -= dt) <= 0){ dog.cd = itVal('dog', 'glasses'); sayOn(podoSay, '멍! 내가 알아서 갈게!'); callPodo(); }
   if (dog.st === 'follow'){
     // 세은이 옆에서 같이 달리기 (장애물이 오면 폴짝)
     dog.x += (dogSideX() - dog.x)*Math.min(1, 10*dt); dog.z += (0.4 - dog.z)*Math.min(1, 6*dt);
@@ -2743,7 +2797,7 @@ function podoUpdate(dt, move, playing){
     // 초콜릿 물어오기 (달리기 중에만)
     if (playing && mode === 'run' && (dog.cd -= dt) <= 0){
       const list = active.filter(o => o.userData.kind === 'choc' && !o.userData.falling && o.position.z < -7 && o.position.z > -26);
-      if (list.length){ const t = list[(Math.random()*list.length)|0]; Object.assign(dog, { st:'fetch', t:0, tgt:t, tph:t.userData.ph, got:0 }); bark(); dog.cd = has('dog', 'cape') ? rnd(4, 6) : rnd(7, 10); }
+      if (list.length){ const t = list[(Math.random()*list.length)|0]; Object.assign(dog, { st:'fetch', t:0, tgt:t, tph:t.userData.ph, got:0 }); bark(); dog.cd = has('dog', 'cape') ? itVal('dog', 'cape')*rnd(0.8, 1.2) : rnd(7, 10); }
       else dog.cd = 0.5;   // 근처에 초콜릿이 없으면 조금 뒤에 다시 찾기
     }
   } else if (dog.st === 'fetch'){
@@ -2759,7 +2813,7 @@ function podoUpdate(dt, move, playing){
         // 근처 초콜릿까지 한꺼번에 덥석
         let n = 0;
         for (let i = active.length - 1; i >= 0; i--){ const o = active[i]; if (o.userData.kind === 'choc' && !o.userData.falling && Math.abs(o.position.x - t.position.x) < 0.5 && Math.abs(o.position.z - t.position.z) < 6){ fxSpark(o.position.x, o.position.y, o.position.z, [0xffd23f, 0xffffff], 4, 3, 0.4); release(i); n++; } }
-        dog.got = n*(has('dog', 'hat') ? 2 : 1); bark();
+        dog.got = Math.round(n*(has('dog', 'hat') ? itVal('dog', 'hat') : 1)); bark();
         dog.st = 'fetchBack'; dog.t = 0; dog.sx = dog.x; dog.sz = dog.z;
       }
     }
@@ -2772,7 +2826,7 @@ function podoUpdate(dt, move, playing){
       dog.got = 0;
     }
   } else if (dog.st === 'dash'){
-    const k = Math.min(1, dog.t/(has('dog', 'wings') ? 0.5 : 0.9)), tz = bz + 3;
+    const k = Math.min(1, dog.t/(has('dog', 'wings') ? itVal('dog', 'wings') : 0.9)), tz = bz + 3;
     dog.x = dog.sx + (bx - dog.sx)*k; dog.z = dog.sz + (tz - dog.sz)*k; dog.y = Math.abs(Math.sin(dog.t*16))*0.45;
     if ((dog.t*30|0) % 2) fxSpark(dog.x, 0.3, dog.z + 0.3, 0xd8b4ff, 1, 0.5, 0.35, 0.45, true);
     if (mode !== 'boss'){ dog.st = 'back'; dog.t = 0; dog.sx = dog.x; dog.sz = dog.z; }
@@ -2785,7 +2839,7 @@ function podoUpdate(dt, move, playing){
   } else if (dog.st === 'chew'){
     pose = 'bite';
     dog.x = bx + 1.5 + Math.sin(dog.t*40)*0.12; dog.z = bz + 0.8; dog.y = BOSS_H*0.22 + Math.sin(dog.t*30)*0.08;
-    const bites = 2 + UP.podo + (has('acc', 'puppy') ? 1 : 0);
+    const bites = 2 + UP.podo + (has('acc', 'puppy') ? itVal('acc', 'puppy') : 0);
     if (dog.hits < bites && dog.t > 0.12 + dog.hits*0.3){ dog.hits++; bark(); if (mode === 'boss') bossHit(); shake = 0.25; }
     if ((dog.hits >= bites && dog.t > 0.12 + bites*0.3 + 0.2) || (mode !== 'boss' && dog.hits > 0 && dog.t > 0.4)){ dog.st = 'back'; dog.t = 0; dog.sx = dog.x; dog.sz = dog.z; }
   } else if (dog.st === 'back'){
@@ -3111,7 +3165,7 @@ function start(cp){
   carBuy = 0;
   if (cp){ startCar(3.5, false, cp === 2); sayOn(seeunSay, cp === 2 ? '우주로 슝!' : '화산으로 부릉부릉!'); }
   if (cp) showBanner(cp === 2 ? '🚀 초코 우주' : '🌋 초코 화산', `체크포인트에서 다시 출발! ${cpBase.toLocaleString()}점부터 시작해요`);
-  if (has('acc', 'helmet')){ shieldT = 10; popup('🪖 안전모 방패!', '#38c9ff'); }
+  if (has('acc', 'helmet')){ shieldT = itVal('acc', 'helmet'); popup('🪖 안전모 방패!', '#38c9ff'); }
 }
 /* 부딪히면 초등 3학년 산수 문제: 한 번에 맞히면 그 자리에서 계속 달리기 */
 let quiz = null, revives = 0, invT = 0;
@@ -3132,7 +3186,7 @@ function makeQuiz(lv = 0){
 // 제한 시간: 첫 문제 10초, 부활할 때마다 1초씩 줄어 최소 3초
 const QUIZ_SECS = [10, 8, 6, 5, 4, 3, 2];   // 부활할수록 짧아지는 제한 시간
 // 꽃 화관 · 시간 강화로 더해지는 시간도 부활할 때마다 1초씩 줄어요
-const quizSec = () => QUIZ_SECS[Math.min(revives, QUIZ_SECS.length - 1)] + Math.max(0, (has('acc', 'flower') ? 3 : 0) + 2*UP.quiz - revives);
+const quizSec = () => QUIZ_SECS[Math.min(revives, QUIZ_SECS.length - 1)] + Math.max(0, (has('acc', 'flower') ? itVal('acc', 'flower') : 0) + 2*UP.quiz - revives);
 function gameOver(type){
   if (state !== 'play') return;
   state = 'quiz'; shake = 0.4; SFX.crash(); musicStop(); buzz(200); combo = 0; comboT = 0;
@@ -3200,7 +3254,7 @@ function clubCount(){ const v = chocs + golds*5; if (clubOn && v > clubSeen) clu
 function bankRun(){
   clubCount();
   const score = scoreNow(), isBest = score > best;
-  const earn = Math.round((chocs + golds*5) * (has('acc', 'crown') ? 1.3 : 1)), pocket = Math.round((earn + clubChocs*(has('acc', 'crown') ? 1.3 : 1))*SHOP_RATE*(DF.choc || 1));
+  const earn = Math.round((chocs + golds*5) * crownMult()), pocket = Math.round((earn + clubChocs*crownMult())*SHOP_RATE*(DF.choc || 1)*rideChoc());
   total += earn; wallet += pocket; const misGot = missionsAfterRun();
   if (isBest) best = score;
   return { score, isBest, pocket, misGot };
@@ -3289,7 +3343,7 @@ $('storyBtn').addEventListener('click', () => { audioOn(); openStory(false); });
 // 슬라이드 예약: 공중에서 아래를 누르면 빠르게 내려와 착지하자마자 슬라이드
 let jumpBuf = 0, slideQ = false;
 const grounded = () => P.y <= 0.001 && P.vy <= 0;
-function doJump(){ P.vy = CFG.jumpV*(has('shoe', 'spring') ? 1.072 : 1); P.slide = 0; slideQ = false; jumpBuf = 0; SFX.jump(); }
+function doJump(){ P.vy = CFG.jumpV*(has('shoe', 'spring') ? Math.sqrt(1 + itVal('shoe', 'spring')/100) : 1); P.slide = 0; slideQ = false; jumpBuf = 0; SFX.jump(); }
 function doSlide(){ P.slide = CFG.slideTime; slideQ = false; SFX.slide(); }
 function act(a){
   if (state !== 'play') return;
@@ -3623,7 +3677,7 @@ function update(dt){
   // 플레이어
   P.x += (CFG.lanes[P.lane] - P.x) * Math.min(1, CFG.laneLerp*dt);
   P.tilt *= Math.pow(0.002, dt);
-  if (P.y > 0 || P.vy > 0){ P.vy -= CFG.gravity*(has('shoe', 'feather') && P.vy < 0 && !slideQ ? 0.45 : 1)*dt; P.y += P.vy*dt; if (P.y <= 0){ P.y = 0; P.vy = 0; if (playing){ for (let i = 0; i < 3; i++) dust(); if (jumpBuf > 0) doJump(); else if (slideQ) doSlide(); } } }
+  if (P.y > 0 || P.vy > 0){ P.vy -= CFG.gravity*(has('shoe', 'feather') && P.vy < 0 && !slideQ ? 1 - itVal('shoe', 'feather')/100 : 1)*dt; P.y += P.vy*dt; if (P.y <= 0){ P.y = 0; P.vy = 0; if (playing){ for (let i = 0; i < 3; i++) dust(); if (jumpBuf > 0) doJump(); else if (slideQ) doSlide(); } } }
   if (jumpBuf > 0) jumpBuf -= dt;
   if (P.slide > 0 && P.y <= 0.001) P.slide -= dt;
   if (playing) P.anim += dt*speed*0.5;
@@ -3679,11 +3733,11 @@ function update(dt){
         o.position.z += (0 - o.position.z) * Math.min(1, 5*dt);
       } else {
         o.position.y = u.by + Math.sin(time*4 + u.ph)*0.08;
-        if (has('shoe', 'magnet') && playing && o.position.z > -7 && o.position.z < 1 && Math.abs(o.position.x - P.x) < 3.2) o.position.x += (P.x - o.position.x) * Math.min(1, 4*dt);
+        if (has('shoe', 'magnet') && playing && o.position.z > -itVal('shoe', 'magnet') && o.position.z < 1 && Math.abs(o.position.x - P.x) < 3.2) o.position.x += (P.x - o.position.x) * Math.min(1, 4*dt);
       }
       o.rotation.y += dt*3;
       if (u.tw) u.tw.scale.setScalar(0.15 + 0.5*Math.max(0, Math.sin(time*4 + u.tw.userData.tw)));
-      if (playing && Math.abs(o.position.z) < 0.8 && Math.abs(o.position.x - P.x) < (has('acc', 'star') ? 1.3 : 0.85) && o.position.y > P.y - 0.3 && o.position.y < P.y + h + (has('acc', 'star') ? 0.9 : 0.4)){
+      if (playing && Math.abs(o.position.z) < 0.8 && Math.abs(o.position.x - P.x) < (has('acc', 'star') ? itVal('acc', 'star') : 0.85) && o.position.y > P.y - 0.3 && o.position.y < P.y + h + (has('acc', 'star') ? 0.9 : 0.4)){
         onChoc(o, u.gold);
         release(i); continue;
       }
