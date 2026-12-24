@@ -2026,6 +2026,7 @@ function updatePowers(dt, playing, h){
   if (shieldT > 0) parts.push(`🛡️ ${Math.ceil(shieldT)}`);
   if (carT > 0) parts.push(`${carShip ? '🛸' : '🚗'} ${Math.ceil(carT)}`); else if (rocketT > 0) parts.push(`🚀 ${Math.ceil(rocketT)}`);
   if (dblT > 0) parts.push(`×2 ${Math.ceil(dblT)}`);
+  if (clubOn) parts.push('🪩 ×2');
   const s = parts.join('  ');
   if (s !== pwLast){ $('pw').textContent = s; $('pw').hidden = !s; pwLast = s; }
   const cs = combo >= 3 ? `콤보 ${combo}` : '';
@@ -2976,7 +2977,7 @@ setWeapon();
 /* ================= 게임 흐름 ================= */
 function reset(cp){
   carT = 0; carGo = false; carSprite.visible = false;
-  isPal = false; palAt = Math.random()*PAL_PICK|0;  volc = cp >= 1; space = cp === 2; cpBase = [0, CP_SCORE, SPACE_SCORE][cp] || 0; carFly = false;
+  clubChocs = clubSeen = 0; isPal = false; palAt = Math.random()*PAL_PICK|0;  volc = cp >= 1; space = cp === 2; cpBase = [0, CP_SCORE, SPACE_SCORE][cp] || 0; carFly = false;
   for (let i = active.length - 1; i >= 0; i--) release(i);
   for (const p of parts){ scene.remove(p); (p.userData.t === 'd' ? dustPool : partPool).push(p); } parts.length = 0; fxClear(); resetPodo(); resetArsenal();
   speed = CFG.startSpeed*rideMult()*DF.spd; dist = 0; chocs = 0; golds = 0; nextRow = 28; nextDeco = 0; shake = 0; magnet = 0; crowDrop = 8; portalZ = null;
@@ -3193,9 +3194,13 @@ $('qPad').addEventListener('pointerdown', e => { const b = e.target.closest('but
 $('qPad').addEventListener('click', e => { const b = e.target.closest('button'); if (b && e.detail === 0) quizKey(b.dataset.k || b.textContent); });   // 키보드(Enter/Space)로 누른 경우만
 // 이번 판에서 모은 초콜릿 · 미션 · 최고 기록을 더해요 (게임 끝 · 게임 나가기 공통)
 const scoreNow = () => cpBase + Math.floor((Math.floor(dist) + chocs*10 + golds*50 + bonus)*DF.score);
+// 클럽 파티 중에 먹은 초콜릿은 상점 초콜릿으로 2배 (점수 · 시계탑 복구율은 그대로). 파티 전후에 먹은 것은 1배
+let clubChocs = 0, clubSeen = 0;
+function clubCount(){ const v = chocs + golds*5; if (clubOn && v > clubSeen) clubChocs += v - clubSeen; clubSeen = v; }
 function bankRun(){
+  clubCount();
   const score = scoreNow(), isBest = score > best;
-  const earn = Math.round((chocs + golds*5) * (has('acc', 'crown') ? 1.3 : 1)), pocket = Math.round(earn*SHOP_RATE*(DF.choc || 1));
+  const earn = Math.round((chocs + golds*5) * (has('acc', 'crown') ? 1.3 : 1)), pocket = Math.round((earn + clubChocs*(has('acc', 'crown') ? 1.3 : 1))*SHOP_RATE*(DF.choc || 1));
   total += earn; wallet += pocket; const misGot = missionsAfterRun();
   if (isBest) best = score;
   return { score, isBest, pocket, misGot };
@@ -3220,7 +3225,7 @@ function finishGame(type){
   saveRun();
   setTimeout(() => {
     const f = $('final'); f.textContent = '';
-    [['점수', score + (isBest ? '  최고 기록!' : '')], ['난이도', DF.name], ['거리', Math.floor(dist) + ' m'], ['초콜릿', chocs + (golds ? ` (황금 ${golds})` : '')], ['상점 초콜릿', `+${(pocket + RUN.gift).toLocaleString()}`], ['최대 콤보', RUN.maxCombo], ['산수 문 정답', RUN.gates + '번'], ['물리친 보스', bossNo], ['산수로 부활', revives + '번'], ['도착한 시대', `${eraIdx+1}장 · ${themeOf(eraIdx).name}`]]
+    [['점수', score + (isBest ? '  최고 기록!' : '')], ['난이도', DF.name], ['거리', Math.floor(dist) + ' m'], ['초콜릿', chocs + (golds ? ` (황금 ${golds})` : '')], [clubChocs ? '상점 초콜릿 (파티 2배)' : '상점 초콜릿', `+${(pocket + RUN.gift).toLocaleString()}`], ['최대 콤보', RUN.maxCombo], ['산수 문 정답', RUN.gates + '번'], ['물리친 보스', bossNo], ['산수로 부활', revives + '번'], ['도착한 시대', `${eraIdx+1}장 · ${themeOf(eraIdx).name}`]]
       .forEach(([k, v]) => { const a = document.createElement('div'); a.textContent = k; const b = document.createElement('span'); b.textContent = v; f.append(a, b); });
     const pct = restore();
     $('overTitle').textContent = endingNow ? '세은이가 시계탑을 고쳤어요!' : mode === 'boss' ? `${bossName()}에게 당했어요!` : '세은이가 까마귀를 놓쳤어요!';
@@ -3461,11 +3466,11 @@ const partyGot = day => { try { return partyDone === day || localStorage.getItem
 function giveGift(day){ partyDone = day; try { localStorage.setItem('tr_party', day); } catch(e){} wallet += PARTY.gift; saveWallet(); refreshWallet(); }
 // '파티 가기!' (파티 시간에만 보여요): 클럽 분위기로 바로 달리기 시작
 function goParty(){
-  start(); partyTick(); if (clubOn && state === 'play') showBanner('🪩 클럽 파티 입장!', '미러볼 아래서 신나게 달려요');
+  start(); partyTick(); if (clubOn && state === 'play') showBanner('🪩 클럽 파티 입장!', '8시까지 먹는 초콜릿이 상점에서 2배!');
 }
 function openParty(){
   $('danceA').src = FR.v.image.toDataURL(); $('danceB').src = PODO_F.run0.image.toDataURL();
-  $('partyGift').textContent = `🎁 초콜릿 ${PARTY.gift.toLocaleString()}개를 받았어요!`;
+  $('partyGift').textContent = `🎁 초콜릿 ${PARTY.gift.toLocaleString()}개를 받았어요! 8시까지 먹는 초콜릿은 2배!`;
   $('partyWallet').textContent = walletText(); showOnly('partyOv');
 }
 // 3D: 미러볼과 천천히 도는 조명 줄기
@@ -3483,17 +3488,17 @@ function clubUpdate(dt){
   const h = (time*0.1) % 1; curbMat.color.setHSL(h, 1, 0.55); curbMat.emissive.setHSL(h, 1, 0.5); curbMat.emissiveIntensity = 0.85;
 }
 function setClub(on){
-  clubOn = on; $('club').hidden = !on; document.body.classList.toggle('clubOn', on); disco.visible = on;
+  clubCount(); clubOn = on; $('club').hidden = !on; document.body.classList.toggle('clubOn', on); disco.visible = on;
   applyTheme(eraIdx, false); if (mode !== 'boss') musicEra(eraIdx);
 }
 function partyTick(){
   const { h, day } = kst(), open = h >= PARTY.from && h < PARTY.end;
   if (open !== clubOn) setClub(open);
   $('partyBtn').hidden = !open;   // '파티 가기!'는 파티 시간에만
-  $('partyPill').textContent = open ? '🪩 지금은 클럽 파티! 저녁 8시까지' : h < PARTY.from ? `🪩 저녁 7~8시 파티! 초콜릿 ${PARTY.gift.toLocaleString()}개 선물` : '🪩 클럽 파티는 내일 저녁 7시에 또 열려요';
+  $('partyPill').textContent = open ? '🪩 지금은 클럽 파티! 8시까지 초콜릿 2배' : h < PARTY.from ? `🪩 저녁 7~8시 파티! 초콜릿 ${PARTY.gift.toLocaleString()}개 선물` : '🪩 클럽 파티는 내일 저녁 7시에 또 열려요';
   if (!open || partyGot(day)) return;
   if (state === 'play'){   // 달리는 중이면 멈추지 않고 바로 선물
-    giveGift(day); SFX.gold(); showBanner('🪩 저녁 7시 클럽 파티!', `선물로 상점 초콜릿 ${PARTY.gift.toLocaleString()}개를 받았어요`); popup(`🎁 초콜릿 +${PARTY.gift.toLocaleString()}!`, '#ff9be0', true);
+    giveGift(day); SFX.gold(); showBanner('🪩 저녁 7시 클럽 파티!', `선물 ${PARTY.gift.toLocaleString()}개 도착! 지금부터 먹는 초콜릿은 2배`); popup(`🎁 초콜릿 +${PARTY.gift.toLocaleString()}!`, '#ff9be0', true);
   } else if (state === 'ready' && !$('startOv').hidden){ giveGift(day); openParty(); }
 }
 $('partyClose').addEventListener('click', () => { showOnly('startOv'); refreshWallet(); });
@@ -3721,7 +3726,7 @@ function update(dt){
   }
 
   fxUpdate(dt, move, playing);
-  podoUpdate(dt, move, playing); arsenalUpdate(dt, playing); carUpdate(dt, move, playing); clubUpdate(dt);
+  podoUpdate(dt, move, playing); arsenalUpdate(dt, playing); carUpdate(dt, move, playing); clubUpdate(dt); clubCount();
   // 파티클
   for (let i = parts.length - 1; i >= 0; i--){
     const p = parts[i], u = p.userData;
