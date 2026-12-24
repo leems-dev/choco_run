@@ -457,7 +457,7 @@ const THEMES = [
     skyTop:0x2f7cff, skyBot:0xc4ecff, hemiS:0xffffff, hemiG:0x9aa8d0, sun:0xffffff, sunI:1.05, side:0x9fb4e0, curb:0x22c8f0, curbE:0.5, cloud:0xffffff, dust:'#bfe9ff', portal:0x7cff6b },
 ];
 // 체크포인트: 점수가 CP_SCORE에 닿으면 자동차를 타고 뒤에 보이던 화산으로! 보통 · 어려움은 다음부터 화산에서 CP_SCORE점으로 다시 달릴 수 있어요
-const CP_SCORE = 50000;
+const CP_SCORE = 30000;
 const VOLC = { key:'volcano', name:'초코 화산', line:'용암이 부글부글! 뜨거운 초콜릿을 구해 줘!',
   skyTop:0x4a1c4e, skyBot:0xff9a5c, hemiS:0xffd9c0, hemiG:0x8a4a3a, sun:0xffb478, sunI:1.0, side:0x5a3a3a, curb:0xff6a2a, curbE:0.7, cloud:0x9a6a72, dust:'#ffb070', portal:0xff5a2a };
 let volc = false, cpBase = 0, cpGot = {};   // volc 화산에서 달리는 중 · cpBase 화산에서 시작한 판의 시작 점수 · cpGot 난이도별 도착 기록 (쉬움은 체크포인트 없음)
