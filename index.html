@@ -117,6 +117,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 .eq i:nth-child(3n){animation-duration:.7s}.eq i:nth-child(3n+1){animation-delay:-.4s}.eq i:nth-child(4n){animation-duration:1.2s}
 @keyframes eq{from{transform:scaleY(.2)}to{transform:scaleY(1)}}
 @media(prefers-reduced-motion:reduce){#club::after,#partyOv,.clubOn #startOv,.ball,.dancers img,.eq i{animation:none}}
+.shipBtn{background:#2aa7c9;color:#fff;box-shadow:0 5px 0 #136079}
 .carBtn{background:#e0213b;color:#fff;box-shadow:0 5px 0 #8a0f22}
 .carImg{width:min(220px,56vw)}
 .carPick{display:flex;align-items:center;gap:18px}
@@ -274,6 +275,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
       <button id="cpBtn" class="cpBtn" hidden>🌋 화산부터 달리기</button>
       <button id="spBtn" class="spBtn" hidden>🚀 우주부터 달리기</button>
       <button id="carBtn" class="carBtn">🚗 자동차 타고 출발</button>
+      <button id="shipBtn" class="shipBtn" hidden>🛸 우주선 타고 출발</button>
       <button id="partyBtn" class="partyBtn" hidden>🪩 파티 가기!</button>
       <button id="dailyBtn" class="dailyBtn">🎁 일일보상</button>
       <button id="storyBtn" class="ghost">이야기 보기</button>
@@ -347,9 +349,9 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
   </div>
 
   <div class="ov" id="carOv" hidden>
-    <h1>자동차 타고 출발</h1>
+    <h1 id="carTitle">자동차 타고 출발</h1>
     <img id="carImg" class="carImg" alt="세은이의 빨간 초코 자동차">
-    <p>초콜릿 1,000개마다 5초! 타고 있는 동안에는 장애물이 없어요.</p>
+    <p id="carText">초콜릿 1,000개마다 5초! 타고 있는 동안에는 장애물이 없어요.</p>
     <div class="carPick"><button id="carMinus" aria-label="5초 줄이기">−</button><b id="carSec" aria-live="polite">5초</b><button id="carPlus" aria-label="5초 늘리기">+</button></div>
     <div class="walletTxt" id="carWallet"></div>
     <div class="row"><button id="carGoBtn"></button><button id="carClose" class="ghost">닫기</button></div>
@@ -2022,7 +2024,7 @@ function updatePowers(dt, playing, h){
   if (bubble.visible){ bubble.position.set(P.x, P.y + h*0.55, 0.1); bubble.scale.setScalar(2.3 + Math.sin(time*6)*0.06); }
   const parts = [];
   if (shieldT > 0) parts.push(`🛡️ ${Math.ceil(shieldT)}`);
-  if (carT > 0) parts.push(`🚗 ${Math.ceil(carT)}`); else if (rocketT > 0) parts.push(`🚀 ${Math.ceil(rocketT)}`);
+  if (carT > 0) parts.push(`${carShip ? '🛸' : '🚗'} ${Math.ceil(carT)}`); else if (rocketT > 0) parts.push(`🚀 ${Math.ceil(rocketT)}`);
   if (dblT > 0) parts.push(`×2 ${Math.ceil(dblT)}`);
   const s = parts.join('  ');
   if (s !== pwLast){ $('pw').textContent = s; $('pw').hidden = !s; pwLast = s; }
@@ -2993,7 +2995,7 @@ function showOnly(id){ ['startOv','storyOv','overOv','pauseOv','quizOv','rankOv'
 /* 체크포인트: 세은이와 포도가 초코 자동차를 타고 화산으로 달려가요
    carT 남은 주행 시간(초). 주행 중에는 rocketT를 함께 채워 빠르고 부딪히지 않지만, 하늘이 아니라 길 위를 달려요 */
 const CAR_TIME = 7, CAR_ARRIVE = 2.6, CAR_W = 2.7, CAR_H = CAR_W*210/260;   // 남은 시간이 CAR_ARRIVE가 되면 화산에 도착
-let carTex = null, carT = 0, carGo = false, carFly = false, carZ = 0, carHonk = 0;   // carGo: 이번 주행이 끝나기 전에 무대가 바뀌어야 하는지 · carFly: 로켓처럼 날아서 우주로
+let carT = 0, carGo = false, carFly = false, carShip = false, carZ = 0, carHonk = 0;   // carGo: 이번 주행이 끝나기 전에 무대가 바뀌어야 하는지 · carFly: 하늘을 날아요 · carShip: 우주선
 function drawCar(g){
   g.lineJoin = g.lineCap = 'round'; g.strokeStyle = OUT; g.lineWidth = 5;
   const box = (x, y, w, h, q, c) => { g.fillStyle = c; rr(g, x, y, w, h, q); g.fill(); g.stroke(); };
@@ -3007,27 +3009,46 @@ function drawCar(g){
   box(84, 136, 92, 30, 7, '#fff8ec'); g.fillStyle = OUT; g.font = '20px Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('초코 세은', 130, 152);
   box(4, 172, 252, 16, 8, '#7a4a2a');   // 초콜릿 범퍼
 }
-const carSprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent:true, alphaTest:0.05 })); carSprite.center.set(0.5, 0); carSprite.scale.set(CAR_W, CAR_H, 1); carSprite.visible = false; scene.add(carSprite);
-function getCarTex(){
-  if (carTex) return carTex;
-  const [c, g] = canvas(260, 210), tx = new THREE.CanvasTexture(c), draw = () => { g.clearRect(0, 0, 260, 210); drawCar(g); tx.needsUpdate = true; };
-  draw(); if (document.fonts) document.fonts.ready.then(draw);
-  carTex = carSprite.material.map = tx; carSprite.material.needsUpdate = true; return tx;
+function drawShip(g){   // 우주선: 유리 돔 안에 세은이와 포도가 타요
+  g.lineJoin = g.lineCap = 'round'; g.strokeStyle = OUT; g.lineWidth = 5;
+  g.save(); g.beginPath(); g.rect(130, 0, 130, 118); g.clip(); const d = PODO_F.run0.image; g.drawImage(d, 116, 22, 112, 112*d.height/d.width); g.restore();
+  g.fillStyle = 'rgba(140,220,255,.2)'; g.beginPath(); g.ellipse(130, 112, 108, 108, 0, Math.PI, 0); g.closePath(); g.fill(); g.strokeStyle = 'rgba(225,248,255,.95)'; g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 7; g.beginPath(); g.arc(130, 112, 92, Math.PI*1.12, Math.PI*1.3); g.stroke();
+  g.strokeStyle = OUT; g.lineWidth = 5;
+  g.fillStyle = '#5a4ad8'; g.beginPath(); g.ellipse(130, 164, 74, 34, 0, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = '#c9cffa'; g.beginPath(); g.ellipse(130, 138, 126, 40, 0, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = '#eef0ff'; g.beginPath(); g.ellipse(130, 126, 104, 22, 0, 0, 7); g.fill();
+  [[24, 142, '#ff6fd0'], [62, 160, '#ffd23f'], [198, 160, '#ffd23f'], [236, 142, '#ff6fd0']].forEach(([x, y, c]) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.stroke(); });
+  g.fillStyle = '#fff8ec'; rr(g, 84, 142, 92, 28, 8); g.fill(); g.stroke(); g.fillStyle = OUT; g.font = '19px Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('우주 세은', 130, 157);
 }
-// 초콜릿으로 처음부터 자동차 타기: CAR_PRICE개마다 CAR_SEC초, 한 판에 최대 CAR_MAX번 묶음
-const CAR_PRICE = 1000, CAR_SEC = 5, CAR_MAX = 12;
+const carSprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent:true, alphaTest:0.05 })); carSprite.center.set(0.5, 0); carSprite.scale.set(CAR_W, CAR_H, 1); carSprite.visible = false; scene.add(carSprite);
+const rideTexs = {};
+function getCarTex(ship = false){
+  const k = ship ? 'ship' : 'car'; if (rideTexs[k]) return rideTexs[k];
+  const [c, g] = canvas(260, 210), tx = new THREE.CanvasTexture(c), draw = () => { g.clearRect(0, 0, 260, 210); (ship ? drawShip : drawCar)(g); tx.needsUpdate = true; };
+  draw(); if (document.fonts) document.fonts.ready.then(draw);
+  return rideTexs[k] = tx;
+}
+// 초콜릿으로 처음부터 타기: CAR_PRICE개마다 sec초, 한 판에 최대 max번 묶음(둘 다 60초). 우주선은 우주까지 가 본 사람만
+const CAR_PRICE = 1000, VEHICLE = {
+  car:  { sec:5,  max:12, title:'자동차 타고 출발', alt:'세은이의 빨간 초코 자동차', text:'초콜릿 1,000개마다 5초! 타고 있는 동안에는 장애물이 없어요.' },
+  ship: { sec:10, max:6,  title:'우주선 타고 출발', alt:'세은이와 포도가 탄 우주선', text:'초콜릿 1,000개마다 10초! 하늘을 날아서 장애물이 없어요.' },
+};
+let carKind = 'car';   // 고르는 중인 탈것
+const shipOpen = () => !!(cpGot.space || cpGot.ship);   // 쉬움으로 우주에 간 사람도 탈 수 있게 ship을 따로 기록해요
 let carBuy = 0, carPick = 1;   // carBuy: 다음 출발 때 쓸 묶음 수
 function renderCar(){
-  const most = Math.min(CAR_MAX, Math.floor(wallet/CAR_PRICE)); carPick = Math.max(1, Math.min(carPick, Math.max(1, most)));
-  $('carWallet').textContent = walletText(); $('carSec').textContent = carPick*CAR_SEC + '초';
+  const most = Math.min(VEHICLE[carKind].max, Math.floor(wallet/CAR_PRICE)); carPick = Math.max(1, Math.min(carPick, Math.max(1, most)));
+  $('carWallet').textContent = walletText(); $('carSec').textContent = carPick*VEHICLE[carKind].sec + '초';
   $('carMinus').disabled = carPick <= 1; $('carPlus').disabled = carPick >= most;
   $('carGoBtn').disabled = most < 1; $('carGoBtn').textContent = most < 1 ? `초콜릿 ${(CAR_PRICE - wallet).toLocaleString()}개 부족` : `🍫 ${(carPick*CAR_PRICE).toLocaleString()} 쓰고 출발`;
 }
-function openCar(){
+function openCar(kind){
+  carKind = kind === 'ship' && shipOpen() ? 'ship' : 'car'; const V = VEHICLE[carKind]; $('carTitle').textContent = V.title; $('carText').textContent = V.text; $('carImg').alt = V.alt;
   carPick = 1; const c = document.createElement('canvas'), g = c.getContext('2d'), w = 168*FR.v.userData.aspect; c.width = 260; c.height = 226;   // 세은이 + 포도가 탄 자동차 그림
-  g.drawImage(FR.v.image, 77 - w/2, 10, w, 168); g.drawImage(getCarTex().image, 0, 16, 260, 210); $('carImg').src = c.toDataURL(); showOnly('carOv'); renderCar(); }
-function startCar(sec, go, fly = false){
-  getCarTex();
+  { const q = carKind === 'ship'; q ? g.drawImage(FR.v.image, 93 - w*0.4, 32, w*0.8, 135) : g.drawImage(FR.v.image, 77 - w/2, 10, w, 168); } g.drawImage(getCarTex(carKind === 'ship').image, 0, 16, 260, 210); $('carImg').src = c.toDataURL(); showOnly('carOv'); renderCar(); }
+function startCar(sec, go, fly = false, ship = false){
+  carShip = ship; carSprite.material.map = getCarTex(ship); carSprite.material.needsUpdate = true;
   for (let i = active.length - 1; i >= 0; i--) if (['obs', 'gate', 'power'].includes(active[i].userData.kind)) release(i);
   curGate = null; carT = rocketT = sec; carGo = go; carFly = fly; carZ = 0; carHonk = 0.5; rocketChocT = 0.4; P.vy = 0; P.slide = 0; slideQ = false; jumpBuf = 0; boostKick = 1; buzz(120);
   tone(90, 260, 0.9, 'sawtooth', 0.09); tone(180, 420, 0.9, 'square', 0.03);   // 부르릉
@@ -3044,7 +3065,7 @@ function arriveVolcano(){
 }
 function enterSpace(){   // 우주 점수 도착: 저장하고 자동차가 로켓처럼 날아올라요
   if (carT > 0) return;
-  if (diff !== 'easy'){ cpGot.space = 1; try { localStorage.setItem('tr_cp', JSON.stringify(cpGot)); } catch(e){} }
+  cpGot.ship = 1; if (diff !== 'easy') cpGot.space = 1; try { localStorage.setItem('tr_cp', JSON.stringify(cpGot)); } catch(e){}
   startCar(CAR_TIME, true, true); SFX.win(); sayOn(seeunSay, '우주로 발사!'); tone(120, 900, 1.6, 'sawtooth', 0.06);
   showBanner(diff === 'easy' ? '🚀 우주로 출발!' : '🚩 체크포인트! 🚀 우주로 출발!', '초코 자동차가 로켓으로 변신! 하늘 높이 슝~');
 }
@@ -3057,11 +3078,11 @@ function carUpdate(dt, move, playing){
     const bob = Math.abs(Math.sin(time*22))*0.05;
     carSprite.visible = true; carSprite.position.set(P.x, P.y + bob, 0.2); carSprite.material.rotation = -P.tilt*0.08;
     if (pMat.map !== FR.v) pMat.map = FR.v;
-    pSprite.visible = true; pSprite.scale.set(P_H*FR.v.userData.aspect, P_H, 1); pSprite.position.set(P.x - 0.55, P.y + 0.5 + bob, 0.1); pMat.rotation = 0;
+    pSprite.visible = true; { const k = carShip ? 0.8 : 1; pSprite.scale.set(P_H*FR.v.userData.aspect*k, P_H*k, 1); pSprite.position.set(P.x - (carShip ? 0.38 : 0.55), P.y + (carShip ? 0.62 : 0.5) + bob, 0.1); }   // 우주선은 유리 돔 안에 들어가게 조금 작게 pMat.rotation = 0;
     rideSprite.visible = podo.visible = podoTag.visible = tag.visible = false;
-    if (playing && carFly) [-0.6, 0.6].forEach(x => fxSpark(P.x + x, P.y + 0.05, 0.5, [0xffd23f, 0xff7a3d, 0x7fe3ff], 2, 1.4, 0.8, 0.45, true));   // 로켓 불꽃
+    if (playing && carFly) [-0.6, 0.6].forEach(x => fxSpark(P.x + x, P.y + 0.05, 0.5, carShip ? [0x7fe3ff, 0xc9a2ff, 0xffffff] : [0xffd23f, 0xff7a3d, 0x7fe3ff], 2, 1.4, 0.8, 0.45, true));   // 로켓 불꽃
     else if (playing && Math.random() < 0.5) fxSpark(P.x + (Math.random() < 0.5 ? -0.9 : 0.9), 0.15, 0.6, [0xd8c8b8, 0xffffff], 1, 1, 0.8, 0.4, true);
-    if (playing && carHonk > 0 && (carHonk -= dt) <= 0){ [0, 0.2].forEach(d => { tone(440, 440, 0.13, 'square', 0.05, d); tone(554, 554, 0.13, 'square', 0.05, d); }); popup('빵빵!', '#ffd23f', true); }
+    if (playing && carHonk > 0 && (carHonk -= dt) <= 0){ [0, 0.2].forEach(d => { tone(440, 440, 0.13, 'square', 0.05, d); tone(554, 554, 0.13, 'square', 0.05, d); }); popup(carShip ? '슈우웅~' : '빵빵!', '#ffd23f', true); }
   } else if (carSprite.visible){   // 내린 뒤 자동차는 뒤로 지나가요
     carZ += move; carSprite.position.z = 0.3 + carZ; if (carZ > 7) carSprite.visible = false;
   }
@@ -3071,7 +3092,7 @@ const cpOpen = () => diff !== 'easy' && !!(cpGot.normal || cpGot.hard || cpGot.s
 const spaceOpen = () => diff !== 'easy' && !!cpGot.space;
 // 우주가 생기기 전에 이미 5만 점을 넘은 사람은 우주 체크포인트를 열어 줘요 (기기마다 한 번만 확인)
 try { if (!localStorage.getItem('tr_space_mig')){ localStorage.setItem('tr_space_mig', '1'); if (best >= SPACE_SCORE){ cpGot.space = 1; localStorage.setItem('tr_cp', JSON.stringify(cpGot)); } } } catch(e){}
-function showCp(){ $('cpBtn').hidden = !cpOpen(); $('spBtn').hidden = !spaceOpen(); }
+function showCp(){ $('cpBtn').hidden = !cpOpen(); $('spBtn').hidden = !spaceOpen(); $('shipBtn').hidden = !shipOpen(); }
 const cpStage = () => space && spaceOpen() ? 2 : volc && cpOpen() ? 1 : 0;   // 다시 달릴 곳: 0 처음 · 1 화산 · 2 우주
 const restart = () => start(cpStage());
 function start(cp){
@@ -3082,8 +3103,9 @@ function start(cp){
   applyTheme(0, true); SFX.caw();
   musicEra(0); musicStart(true);
   if (!cp && carBuy > 0 && wallet >= carBuy*CAR_PRICE){   // 초콜릿을 내고 자동차로 출발
-    wallet -= carBuy*CAR_PRICE; saveWallet(); startCar(carBuy*CAR_SEC, false); sayOn(seeunSay, '부릉부릉 출발!');
-    showBanner('🚗 초코 자동차 출발!', `${carBuy*CAR_SEC}초 동안 장애물 걱정 없이 달려요`);
+    const ship = carKind === 'ship' && shipOpen(), sec = carBuy*VEHICLE[ship ? 'ship' : 'car'].sec;
+    wallet -= carBuy*CAR_PRICE; saveWallet(); startCar(sec, false, ship, ship); sayOn(seeunSay, ship ? '우주선 발사!' : '부릉부릉 출발!');
+    showBanner(ship ? '🛸 우주선 출발!' : '🚗 초코 자동차 출발!', `${sec}초 동안 장애물 걱정 없이 ${ship ? '날아가요' : '달려요'}`);
   }
   carBuy = 0;
   if (cp){ startCar(3.5, false, cp === 2); sayOn(seeunSay, cp === 2 ? '우주로 슝!' : '화산으로 부릉부릉!'); }
@@ -3534,11 +3556,11 @@ if (!TEST_HOST && location.protocol.startsWith('http')){ noticeCheck(); setInter
 if (TEST_HOST && window.claude && window.claude.use) window.claude.use('db').then(db => {
   if (db) db.doc('notice/current').onSnapshot(snap => showNotice(noticeText(snap.exists ? snap.data().text : '')), () => {});
 }).catch(() => {});
-$('carBtn').addEventListener('click', openCar);
+$('carBtn').addEventListener('click', () => openCar('car')); $('shipBtn').addEventListener('click', () => openCar('ship'));
 $('carMinus').addEventListener('click', () => { carPick--; renderCar(); }); $('carPlus').addEventListener('click', () => { carPick++; renderCar(); });
 $('carClose').addEventListener('click', () => { showOnly('startOv'); refreshWallet(); });
 $('carGoBtn').addEventListener('click', () => { if (wallet < carPick*CAR_PRICE) return; carBuy = carPick; start(); });
-['carBtn', 'carOv'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }));   // 버튼을 누른 Enter가 그냥 출발로 이어지지 않게
+['carBtn', 'shipBtn', 'carOv'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }));   // 버튼을 누른 Enter가 그냥 출발로 이어지지 않게
 [['cpBtn', 1], ['spBtn', 2]].forEach(([id, n]) => { $(id).addEventListener('click', () => start(n)); $(id).addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }); });
 function goHome(){ musicStop(); $('banner').style.opacity = 0; state = 'ready'; reset(); showOnly('startOv'); $('hud').hidden = $('pauseBtn').hidden = true; showCp(); restore(); refreshWallet(); partyTick(); }
 $('homeBtn').addEventListener('click', goHome);
