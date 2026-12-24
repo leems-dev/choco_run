@@ -1767,21 +1767,33 @@ function startBoss(){
     openDialog(isPal ? PAL_TALK : BOSS_TALK, () => { state = 'play'; showOnly(null); last = performance.now(); });
   }
 }
-function bossAttack(){
+/* 보스전 자리 정하기: 아이템(폭탄 · 뼈다귀)과 장애물이 같은 레인에서 ITEM_GAP(m)보다 가까이 붙지 않게 해요
+   빈 레인이 없으면 bossItems에 넣어 두었다가 자리가 나면 떨어뜨려요 */
+const ITEM_GAP = 9, bossItems = [];
+const ITEM_KIND = ['bomb', 'bone', 'power'], bossBusy = () => !!bossAct && bossAct.k !== 'rain';   // 돌진 · 쇠스랑 · 지진 중에는 아이템을 새로 내지 않아요
+function laneBlocked(l, z, kinds){
+  return active.some(o => kinds.includes(o.userData.kind) && Math.abs(o.position.z - z) < ITEM_GAP && (o.userData.wide || o.userData.kind === 'gate' || Math.abs(o.position.x - CFG.lanes[l]) < 1));
+}
+function tryItem(build){
+  const z = CFG.bossZ + 1.5, free = bossBusy() ? [] : [0, 1, 2].filter(l => !laneBlocked(l, z, ['obs', 'gate', ...ITEM_KIND]));
+  if (!free.length) return false;
+  const o = build(); o.position.set(CFG.lanes[free[Math.random()*free.length|0]], 4, z); Object.assign(o.userData, { by:0.95, vy:0, falling:true }); return true;
+}
+const dropItem = build => { if (bossItems.length || !tryItem(build)) bossItems.push(build); };
+function bossAttack(){   // 아이템이 있는 레인은 비워 두고 던져요. 비울 수 없으면 false (잠깐 뒤 다시)
   const list = DF.pal === true ? BOSS_PATTERNS.filter(p => p[0] <= bossNo + 1) : bossNo === 0 ? BOSS_EASY.map(p => [0, p]) : BOSS_PATTERNS.filter(p => p[0] <= bossNo && (p[1].includes(null) || bossNo >= 3));
   const pat = list[Math.random()*list.length|0][1].slice().sort(() => Math.random() - 0.5);
+  const keep = [0, 1, 2].filter(l => laneBlocked(l, CFG.bossZ + 1.5, ITEM_KIND));
+  if (pat.filter(t => !t).length < keep.length) return false;
+  keep.forEach(l => { if (pat[l]){ const e = [0, 1, 2].find(m => !pat[m] && !keep.includes(m)); pat[e] = pat[l]; pat[l] = null; } });
   pat.forEach((t, l) => {
     if (!t) return;
     const o = take('boss_' + t, () => { const g = BOSS_OBST[t](); g.userData.kind = 'obs'; g.userData.type = t; return g; });
     o.position.set(CFG.lanes[l], 3.2, CFG.bossZ + 1.5);
   });
-  SFX.throwIt();
+  SFX.throwIt(); return true;
 }
-function spawnBomb(){
-  const b = take('bomb', buildGrabBomb);
-  b.position.set(CFG.lanes[Math.random()*3|0], 4, CFG.bossZ + 1.5);
-  Object.assign(b.userData, { by:0.95, vy:0, falling:true });
-}
+function spawnBomb(){ dropItem(() => take('bomb', buildGrabBomb)); }
 function bossHit(n = 1){
   if (mode !== 'boss') return;
   bossHP = Math.max(0, bossHP - n); buzz(60); bossPose = 'hurt'; bossPoseT = 0.6; shake = 0.2; SFX.hit(); fxSpark(boss.position.x, BOSS_H*0.5, boss.position.z + 1, [0xffd23f, 0xff7a3d, 0xffffff], 24, 9, 2.2, 0.8); fxRing(boss.position.x, BOSS_H*0.5, boss.position.z + 1, 0xffd23f, 4);
@@ -1790,7 +1802,7 @@ function bossHit(n = 1){
   if (bossHP <= 0) bossDefeated();
 }
 function bossDefeated(){
-  mode = 'bossOut'; bossOutT = 0; bossNo++; RUN.boss++; bossAct = null; laneStrip.visible = false;
+  bossItems.length = 0; mode = 'bossOut'; bossOutT = 0; bossNo++; RUN.boss++; bossAct = null; laneStrip.visible = false;
   const add = (isPal ? PK().add : 300) * bossNo; bonus += add;
   if (isPal){ wallet += PK().gift; RUN.gift += PK().gift; saveWallet(); setTimeout(() => { popup(`🍫 초콜릿 ${PK().gift.toLocaleString()}개 획득!`, '#ffd23f', true); SFX.gold(); }, 500); }
   for (let i = active.length - 1; i >= 0; i--){
@@ -1814,6 +1826,7 @@ function updateBoss(dt, playing){
     boss.position.y = Math.abs(Math.sin(time*(rage ? 7 : 4)))*0.25;
     boss.material.color.setHex(rage ? 0xffbcbc : 0xffffff);
     if (playing){
+      if (bossItems.length && tryItem(bossItems[0])) bossItems.shift();
       const iv = isPal ? Math.max(PK().iv[1], PK().iv[0] - 0.12*bossNo)*(rage ? PK().iv[2] : 1) : DF.bossIv*(bossNo === 0 ? 4.0 : Math.max(2.0, (3.0 - 0.12*bossNo) * (rage ? 0.92 : 1)));
       if (!rage && bossHP <= bossMax*(isPal ? PK().rageAt : 0.4)){ rage = true; popup(`${bossName()}가 화났어요!` + (bossNo === 0 && !isPal ? '' : ' 더 빨라져요!'), '#ff5a6e', true); SFX.bossIn(); }
       if (bossAct) runBossAct(dt, iv);
@@ -1822,7 +1835,7 @@ function updateBoss(dt, playing){
         bossAtk -= dt;
         if (!bombDone && bossAtk < iv*0.5){ spawnBomb(); bombDone = true; }
         if (bossAtk < 0.4 && bossPoseT <= 0){ bossPose = 'throw'; bossPoseT = 0.5; }
-        if (bossAtk <= 0){ bossAttack(); bossAtk = iv; bombDone = false; }
+        if (bossAtk <= 0 && bossAttack()){ bossAtk = iv; bombDone = false; }
       }
     }
   } else if (mode === 'bossOut' && playing){
@@ -2180,7 +2193,7 @@ function runBossAct(dt, iv){
       laneStrip.position.x = CFG.lanes[P.lane]; laneStrip.visible = true; popup('한 번 더 돌진!', '#ff5a6e', true); tone(880, 440, 0.2, 'square', 0.06);
     } else if (Math.abs(boss.position.z - CFG.bossZ) < 1.5){ bossAct = null; specialCD = nextCD(); bossAtk = Math.min(bossAtk, iv*0.6); }
   } else if (a.k === 'rain'){
-    if ((a.t -= dt) <= 0){ bossAttack(); a.n--; a.t = 1.1; }
+    if ((a.t -= dt) <= 0 && bossAttack()){ a.n--; a.t = 1.1; }
     if (a.n <= 0){ spawnBomb(); bossAct = null; specialCD = nextCD(); bossAtk = iv; bombDone = true; }
   }
 }
@@ -2637,12 +2650,7 @@ function buildBone(){
   g.userData.kind = 'bone'; g.userData.ring = ring; g.userData.sign = s; g.userData.bone = b; return g;
 }
 let boneCD = 0, boneOut = false, podoSeen = 0;
-function spawnBone(){
-  const b = take('bone', buildBone);
-  b.position.set(CFG.lanes[Math.random()*3|0], 4, CFG.bossZ + 1.5);
-  Object.assign(b.userData, { by:0.95, vy:0, falling:true });
-  boneOut = true;
-}
+function spawnBone(){ dropItem(() => { boneOut = true; return take('bone', buildBone); }); }
 const bark = () => { tone(760, 520, 0.09, 'square', 0.07); tone(820, 560, 0.09, 'square', 0.07, 0.14); };
 function gotBone(o){
   boneOut = false; buzz(50);
@@ -2678,7 +2686,7 @@ function podoUpdate(dt, move, playing){
   }
   seeunSay.position.set(P.x, P.y + 2.45, 0.3);
   // 뼈다귀 등장 (보스전 중, 한 번에 하나)
-  if (playing && mode === 'boss' && dog.queue < 3){   // 앞 뼈다귀가 아직 길 위에 있어도 다음 뼈다귀가 나와요
+  if (playing && mode === 'boss' && !bossBusy() && dog.queue < 3){   // 앞 뼈다귀가 아직 길 위에 있어도 다음 뼈다귀가 나와요
     if (podoSeen !== bossNo + 1){ podoSeen = bossNo + 1; boneCD = 2; }
     if ((boneCD -= dt) <= 0){ spawnBone(); boneCD = rnd(2.5, 3.5); }
   }
@@ -2939,7 +2947,7 @@ function reset(cp){
   revives = 0; invT = 0; quiz = null; pSprite.visible = true;
   runReset(); combo = 0; comboT = 0; laneT = 9; shieldT = 0; rocketT = 0; rk = 0; boostKick = 0; dblT = 0; powerIn = 16; powerReady = false; gateIn = 260; curGate = null;
   bossAct = null; rage = false; specialCD = 6; laneStrip.visible = false; $('pops').textContent = '';
-  mode = 'run'; bossNo = 0; bossDone = false; bonus = 0; boss.visible = bossTag.visible = false; $('bossHud').hidden = true;
+  bossItems.length = 0; mode = 'run'; bossNo = 0; bossDone = false; bonus = 0; boss.visible = bossTag.visible = false; $('bossHud').hidden = true;
   for (const sh of shots){ scene.remove(sh.m); shotPool.push(sh.m); } shots.length = 0;
   Object.assign(P, { lane:1, x:0, y:0, vy:0, slide:0, anim:0, tilt:0 }); jumpBuf = 0; slideQ = false; touches.clear();
   applyTheme(0, false);
