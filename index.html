@@ -75,6 +75,20 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 .hero span{font-size:14px;opacity:.92}
 @media(max-height:680px){.keys,.note{display:none}}
 .cpBtn{background:#ff7a3d;color:#fff;box-shadow:0 5px 0 #a83a12}
+/* 일일보상 30일 달력 */
+.dailyBtn{background:#7cd957;color:#173a0c;box-shadow:0 5px 0 #3f8a24;position:relative}
+.dailyBtn.new::after{content:"";position:absolute;top:-3px;right:2px;width:16px;height:16px;border-radius:50%;background:#ff3b5c;border:3px solid #fff}
+#dailyOv{gap:10px}
+#dailyOv h1{font-size:clamp(30px,8vw,44px)}
+.dailyGrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;width:min(440px,94vw)}
+.dailyGrid li{position:relative;padding:5px 2px 6px;border-radius:12px;background:#3b2c7c;font-size:13px;line-height:1.25}
+.dailyGrid li b{display:block;font-weight:400;font-size:17px;white-space:nowrap;letter-spacing:-.3px;color:#ffe2c2}
+.dailyGrid li.big{background:#7a4a12}.dailyGrid li.big b{color:var(--acc)}
+.dailyGrid li.got{background:#2a4a35;color:#a9d8b4}.dailyGrid li.got b{color:#a9d8b4}
+.dailyGrid li.got::after{content:"✓";position:absolute;top:2px;right:6px;font-size:15px;color:#9be37a}
+.dailyGrid li.now{outline:3px solid var(--acc);background:#8a4a24}
+#dailyGet:disabled{opacity:.5;cursor:default}
+@media(min-width:700px) and (max-height:620px){.dailyGrid{grid-template-columns:repeat(10,minmax(0,1fr));width:min(760px,94vw)}}
 /* 모두에게 보이는 공지 */
 #notice{position:absolute;z-index:40;top:112px;left:50%;width:max-content;max-width:min(440px,90vw);padding:8px 18px 10px;border-radius:18px;background:#fff8ec;color:#2b1d5c;border:4px solid #ffd23f;box-shadow:0 8px 24px rgba(0,0,0,.35);text-align:center;font-size:19px;line-height:1.35;pointer-events:none;opacity:0;visibility:hidden;transform:translate(-50%,-14px);transition:opacity .3s,transform .3s,visibility .3s;overflow-wrap:anywhere}
 #notice.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
@@ -255,6 +269,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
       <button id="cpBtn" class="cpBtn" hidden>🌋 화산부터 달리기</button>
       <button id="carBtn" class="carBtn">🚗 자동차 타고 출발</button>
       <button id="partyBtn" class="partyBtn">🪩 파티 가기!</button>
+      <button id="dailyBtn" class="dailyBtn">🎁 일일보상</button>
       <button id="storyBtn" class="ghost">이야기 보기</button>
       <button class="ghost rankOpen">랭킹 보기</button>
       <button class="ghost shopOpen">초콜릿 상점</button>
@@ -306,6 +321,14 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
   </div>
 
   <div id="notice" role="status" aria-live="polite"><b>📢 공지</b><span id="noticeT"></span></div>
+
+  <div class="ov" id="dailyOv" hidden>
+    <h1>일일보상</h1>
+    <p id="dailyMsg"></p>
+    <ol class="dailyGrid" id="dailyGrid"></ol>
+    <div class="walletTxt" id="dailyWallet"></div>
+    <div class="row"><button id="dailyGet"></button><button id="dailyClose" class="ghost">닫기</button></div>
+  </div>
 
   <div class="ov" id="partyOv" hidden>
     <div class="ball" aria-hidden="true"></div>
@@ -2905,7 +2928,7 @@ function reset(cp){
   applyTheme(0, false);
   for (let z = 0; z > CFG.spawnZ; z -= 7) spawnDeco(z);
 }
-function showOnly(id){ ['startOv','storyOv','overOv','pauseOv','quizOv','rankOv','shopOv','misOv','carOv','partyOv'].forEach(k => $(k).hidden = k !== id); }
+function showOnly(id){ ['startOv','storyOv','overOv','pauseOv','quizOv','rankOv','shopOv','misOv','carOv','partyOv','dailyOv'].forEach(k => $(k).hidden = k !== id); }
 
 /* 체크포인트: 세은이와 포도가 초코 자동차를 타고 화산으로 달려가요
    carT 남은 주행 시간(초). 주행 중에는 rocketT를 함께 채워 빠르고 부딪히지 않지만, 하늘이 아니라 길 위를 달려요 */
@@ -3182,7 +3205,7 @@ addEventListener('keydown', e => {
   if (m && state === 'play'){ e.preventDefault(); if (!e.repeat) act(m); }
   if (state === 'play' && !e.repeat){ if (e.code === 'KeyE') useUlt(); else if (e.code === 'KeyF') useWeapon(); }
   if (state === 'quiz'){ if (/^[0-9]$/.test(e.key)) quizKey(e.key); else if (e.key === 'Backspace') quizKey('del'); else if (e.key === 'Enter') quizKey('ok'); e.preventDefault(); return; }
-  if (e.key === 'Enter' && (state === 'ready' || state === 'over') && $('storyOv').hidden && $('carOv').hidden && $('partyOv').hidden) state === 'over' ? restart() : start();
+  if (e.key === 'Enter' && (state === 'ready' || state === 'over') && $('storyOv').hidden && $('carOv').hidden && $('partyOv').hidden && $('dailyOv').hidden) state === 'over' ? restart() : start();
   if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') setPause(state === 'play');
 });
 // 스와이프
@@ -3379,6 +3402,40 @@ $('partyClose').addEventListener('click', () => { showOnly('startOv'); refreshWa
 ['partyBtn', 'partyGo'].forEach(id => $(id).addEventListener('click', goParty));
 $('partyBtn').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
 setInterval(partyTick, 1000);
+/* ================= 일일보상 (30일 달력) =================
+   하루에 한 번(한국 시간 밤 12시에 바뀜) 차례대로 받아요. 며칠 쉬어도 이어서 받고, 30일을 다 받으면 다음 날 1일부터 다시 시작해요 */
+const DAILY_BIG = { 7:100, 14:300, 21:500, 30:1000 };   // 특별한 날. 나머지는 날짜 × 10개
+const dailyGift = n => DAILY_BIG[n] || n*10;
+let daily = { n:0, day:'' }, dailyAsked = '';   // n: 받은 날 수 · day: 마지막으로 받은 날 · dailyAsked: 달력을 자동으로 띄운 날
+try { const d = JSON.parse(localStorage.getItem('tr_daily') || '{}'); if (d && typeof d === 'object') daily = { n:Math.max(0, Math.min(30, d.n|0)), day:/^\d{4}-\d\d-\d\d$/.test(d.day) ? d.day : '' }; } catch(e){}
+const dailyOpen = () => kst().day > daily.day;   // 날짜를 뒤로 돌려도 다시 받을 수 없게 마지막 날보다 뒤일 때만
+function renderDaily(){
+  const can = dailyOpen(), n = can && daily.n >= 30 ? 0 : daily.n;
+  $('dailyGrid').replaceChildren(...Array.from({ length:30 }, (_, i) => {
+    const d = i + 1, li = document.createElement('li'), b = document.createElement('b'); li.textContent = d + '일'; b.textContent = '🍫' + dailyGift(d); li.append(b);
+    if (DAILY_BIG[d]) li.classList.add('big'); if (d <= n) li.classList.add('got'); if (can && d === n + 1){ li.classList.add('now'); li.setAttribute('aria-current', 'date'); }
+    return li;
+  }));
+  $('dailyMsg').textContent = can ? `오늘은 ${n + 1}일째! 초콜릿 ${dailyGift(n + 1).toLocaleString()}개를 받아요` : n >= 30 ? '30일을 모두 받았어요! 내일 1일부터 다시 시작해요' : `오늘 보상을 받았어요! 내일은 ${dailyGift(n + 1).toLocaleString()}개`;
+  $('dailyGet').textContent = can ? `🍫 ${dailyGift(n + 1).toLocaleString()}개 받기` : '내일 또 만나요'; $('dailyGet').disabled = !can;
+  $('dailyWallet').textContent = walletText();
+}
+function openDaily(){ dailyAsked = kst().day; showOnly('dailyOv'); renderDaily(); }
+function getDaily(){
+  if (!dailyOpen()) return renderDaily();
+  if (daily.n >= 30) daily.n = 0;
+  daily = { n:daily.n + 1, day:kst().day }; try { localStorage.setItem('tr_daily', JSON.stringify(daily)); } catch(e){}
+  const g = dailyGift(daily.n); wallet += g; saveWallet(); audioOn(); DAILY_BIG[daily.n] ? SFX.win() : SFX.gold(); buzz(60);
+  popup(`🍫 초콜릿 +${g.toLocaleString()}!`, '#ffd23f', true); refreshWallet(); renderDaily(); dailyTick();
+}
+function dailyTick(){   // 받을 게 있으면 버튼에 빨간 점, 첫 화면에서 하루 한 번 달력을 띄워요
+  const can = dailyOpen(); $('dailyBtn').classList.toggle('new', can);
+  if (can && dailyAsked !== kst().day && state === 'ready' && !$('startOv').hidden) openDaily();
+}
+$('dailyBtn').addEventListener('click', openDaily); $('dailyGet').addEventListener('click', getDaily);
+$('dailyBtn').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
+$('dailyClose').addEventListener('click', () => { showOnly('startOv'); refreshWallet(); });
+setInterval(dailyTick, 1000);
 /* ================= 공지: 모든 플레이어에게 보이는 글 =================
    저장소의 notice.txt에 적힌 글을 20초마다 확인해요. 저장소 주인만 바꿀 수 있고, 파일을 비우면 공지가 사라져요 */
 const NOTICE_MAX = 100; let noticeNow = null;
@@ -3624,7 +3681,7 @@ reset(); applyGfx(); restore(); muteLabel(); refreshWallet();
 scene.traverse(o => { const m = o.material; if (m && m.map){ m.map.anisotropy = MAX_ANISO; m.map.needsUpdate = true; } });
 $('heroImg').src = FR.v.image.toDataURL();
 $('best').textContent = '최고 ' + best;
-partyTick();
+partyTick(); dailyTick();
 requestAnimationFrame(loop);
 }
 </script>
