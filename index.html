@@ -267,6 +267,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
     <div class="partyPill" id="partyPill"></div>
     <div class="hero"><img id="heroImg" alt="주인공 세은 캐릭터"><div><b>주인공 · 세은</b><span>초콜릿을 세상에서 제일 좋아하는 시간 마을의 꼬마 달리기 선수</span></div></div>
     <div class="diffBox"><div class="diffRow" id="diffRow" role="group" aria-label="난이도 고르기"></div><div id="diffInfo" aria-live="polite"></div></div>
+    <div class="row bossGo" hidden><button class="ghost" data-pal="0">👾 먹깨비로 순간이동</button><button class="ghost" data-pal="1">🐷 저팔계로 순간이동</button></div>
     <div class="row">
       <button id="startBtn">달리기 시작</button>
       <button id="cpBtn" class="cpBtn" hidden>🌋 화산부터 달리기</button>
@@ -382,6 +383,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
   <div class="ov" id="pauseOv" hidden>
     <h1>잠깐 쉬는 중</h1>
     <div class="row"><button id="resumeBtn">계속 달리기</button><button id="quitBtn" class="ghost">게임 나가기</button><button id="cpTest" class="ghost" hidden>🌋 화산으로 (테스트용)</button></div>
+    <div class="row bossGo" hidden><button class="ghost" data-pal="0">👾 먹깨비로 순간이동</button><button class="ghost" data-pal="1">🐷 저팔계로 순간이동</button></div>
     <div class="row"><button class="ghost musicT">음악 켬</button><button class="ghost sfxT">효과음 켬</button><button class="ghost autoT">자동공격 켬</button></div>
   </div>
 </div>
@@ -432,7 +434,8 @@ let isPal = false;   // 지금(또는 마지막) 보스가 저팔계인지: star
 const PK = () => DF.pal === true ? PAL_LV.hard : PAL_LV.soft;
 let palAt = 0;   // 보통: 이번 판에서 저팔계가 나올 차례 (첫 PAL_PICK번의 보스 중 하나, reset에서 뽑아요)
 const PAL_PICK = 3;
-const palNext = no => DF.pal === true || (DF.pal === 'once' && no === palAt);
+let palForce = null;   // 테스트용 순간이동에서 고른 보스 (null이면 원래 규칙)
+const palNext = no => palForce !== null ? palForce : DF.pal === true || (DF.pal === 'once' && no === palAt);
 const bossName = (p = isPal) => p ? PAL.name : '먹깨비';
 
 /* ================= 스토리 ================= */
@@ -3155,7 +3158,7 @@ function finishGame(type){
   }, 200);
 }
 function setPause(on){
-  if (state === 'play' && on){ state = 'pause'; $('cpTest').hidden = !TEST_HOST || volc || mode !== 'run'; showOnly('pauseOv'); musicStop(); }
+  if (state === 'play' && on){ state = 'pause'; $('cpTest').hidden = !TEST_HOST || volc || mode !== 'run'; $('pauseOv').querySelector('.bossGo').hidden = !TEST_HOST || mode !== 'run'; showOnly('pauseOv'); musicStop(); }
   else if (state === 'pause' && !on){ state = 'play'; showOnly(null); last = performance.now(); audioOn(); musicStart(false); }
 }
 
@@ -3483,6 +3486,19 @@ function goHome(){ musicStop(); $('banner').style.opacity = 0; state = 'ready'; 
 $('homeBtn').addEventListener('click', goHome);
 $('quitBtn').addEventListener('click', () => { if (state !== 'pause') return; bankRun(); saveRun(); goHome(); });   // 나가도 그때까지 모은 초콜릿은 저장
 // 테스트 게임(Claude 링크)에서만 보이는 버튼: 체크포인트 점수까지 가지 않고 화산을 확인
+// 테스트 게임 전용: 고른 보스 앞으로 순간이동 (첫 화면에서 누르면 바로 시작해서 이동)
+function warpToBoss(pal){
+  if (!TEST_HOST) return;
+  if (state === 'pause') setPause(false); else if (state === 'ready') start();
+  if (state !== 'play' || mode !== 'run') return;
+  if (carT > 0){ carT = 0; carGo = false; rocketT = 0; carSprite.visible = false; podo.visible = dog.st !== 'off'; }
+  for (let i = active.length - 1; i >= 0; i--) if (['obs', 'gate', 'portal'].includes(active[i].userData.kind)) release(i);
+  curGate = null; portalZ = null; tintFlash('#ffffff'); palForce = pal; startBoss(); palForce = null; boss.position.z = -40;
+}
+if (TEST_HOST){
+  $('startOv').querySelector('.bossGo').hidden = false;
+  document.querySelectorAll('.bossGo button').forEach(b => { b.addEventListener('click', () => warpToBoss(b.dataset.pal === '1')); b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }); });
+}
 if (TEST_HOST) $('cpTest').addEventListener('click', () => { if (state !== 'pause') return; setPause(false); if (mode === 'run' && !volc) enterVolcano(); });
 $('pauseBtn').addEventListener('click', () => setPause(true));
 $('resumeBtn').addEventListener('click', () => setPause(false));
