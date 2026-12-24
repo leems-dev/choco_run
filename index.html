@@ -411,19 +411,19 @@ const CFG = {
 };
 // 난이도: 보통(전부 1)이 원래 게임이에요. 부활 문제는 모든 난이도에서 똑같아요
 // spd 달리기 속도 · gap 장애물 줄 사이 시간 · one 한 칸만 막는 줄이 더 나올 확률 · three 세 칸을 막는 줄 · special 특수 장애물 · grace 충돌 여유
-// bossHp 먹깨비 체력 · bossIv 공격 간격 · warn 돌진 경고 시간 · score 점수 배수
+// bossHp 먹깨비 체력 · bossIv 공격 간격 · warn 돌진 경고 시간 · score 점수 배수 · choc 상점 초콜릿 배수(없으면 1)
 const DIFF = {
   easy:   { name:'쉬움',   info:'천천히 달리고 장애물과 먹깨비가 약해요 · 점수 ×0.7', spd:0.8, gap:1.25, one:0.25,  three:0,   special:0.5, grace:0.1, bossHp:0.7, bossIv:1.35, warn:1.3,  score:0.7 },
   normal: { name:'보통',   info:'기본 속도예요. 먹깨비 사이에 저팔계가 한 번 나타나요 · 점수 ×1',                 spd:1,   gap:1,    one:0,     three:1,   special:1,   grace:0,   bossHp:1,   bossIv:1,    warn:1,    score:1, pal:'once' },
-  hard:   { name:'어려움', info:'훨씬 빠르고, 먹깨비 대신 더 센 저팔계가 나와요 · 점수 ×1.5', spd:1.2, gap:0.88, one:-0.15, three:1.4, special:1.3, grace:0,   bossHp:1.3, bossIv:0.8,  warn:0.85, score:1.5, pal:true },
+  hard:   { name:'어려움', info:'훨씬 빠르고, 먹깨비 대신 더 센 저팔계가 나와요 · 점수 ×1.5 · 초콜릿 ×2', spd:1.2, gap:0.88, one:-0.15, three:1.4, special:1.3, grace:0,   bossHp:1.3, bossIv:0.8,  warn:0.85, score:1.5, choc:2, pal:true },
 };
 let diff = 'normal'; try { const d = localStorage.getItem('tr_diff'); if (Object.keys(DIFF).includes(d)) diff = d; } catch(e){}
 let DF = DIFF[diff];
 // pal: true면 늘 저팔계(어려움), 'once'면 한 판에 한 번 랜덤한 차례에 조금 약한 저팔계(보통), 없으면 먹깨비만(쉬움)
-const PAL = { name:'저팔계', full:'저팔계 용우', size:1.15, gift:2000 };   // gift: 이기면 상점 초콜릿으로 바로 받는 개수
-const PAL_LV = {   // hp 체력(첫 값 · 보스마다 더함 · 최대) · iv 공격 간격 · cd 필살기 간격 · n 연속 횟수 [평소, 화났을 때] · slow 경고 시간 배수
-  hard: { hp:[55, 8, 80], iv:[2.7, 1.9, 0.85], cd:[6, 9],  n:[2, 3], slow:1,   dash:58, rageAt:0.5, add:500, rain:4 },
-  soft: { hp:[40, 4, 56], iv:[3.1, 2.4, 0.92], cd:[9, 13], n:[1, 2], slow:1.3, dash:50, rageAt:0.4, add:400, rain:3 },
+const PAL = { name:'저팔계', full:'저팔계 용우', size:1.15 };
+const PAL_LV = {   // hp 체력(첫 값 · 보스마다 더함 · 최대) · iv 공격 간격 · cd 필살기 간격 · n 연속 횟수 [평소, 화났을 때] · slow 경고 시간 배수 · gift 이기면 바로 받는 상점 초콜릿
+  hard: { hp:[55, 8, 80], iv:[2.7, 1.9, 0.85], cd:[6, 9],  n:[2, 3], slow:1,   dash:58, rageAt:0.5, add:500, gift:3000, rain:4 },
+  soft: { hp:[40, 4, 56], iv:[3.1, 2.4, 0.92], cd:[9, 13], n:[1, 2], slow:1.3, dash:50, rageAt:0.4, add:400, gift:2000, rain:3 },
 };
 let isPal = false;   // 지금(또는 마지막) 보스가 저팔계인지: startBoss에서 정해요
 const PK = () => DF.pal === true ? PAL_LV.hard : PAL_LV.soft;
@@ -1786,7 +1786,7 @@ function bossHit(n = 1){
 function bossDefeated(){
   mode = 'bossOut'; bossOutT = 0; bossNo++; RUN.boss++; bossAct = null; laneStrip.visible = false;
   const add = (isPal ? PK().add : 300) * bossNo; bonus += add;
-  if (isPal){ wallet += PAL.gift; RUN.gift += PAL.gift; saveWallet(); setTimeout(() => { popup(`🍫 초콜릿 ${PAL.gift.toLocaleString()}개 획득!`, '#ffd23f', true); SFX.gold(); }, 500); }
+  if (isPal){ wallet += PK().gift; RUN.gift += PK().gift; saveWallet(); setTimeout(() => { popup(`🍫 초콜릿 ${PK().gift.toLocaleString()}개 획득!`, '#ffd23f', true); SFX.gold(); }, 500); }
   for (let i = active.length - 1; i >= 0; i--){
     const o = active[i];
     if (String(o.userData.key).startsWith('boss_') && o.position.z < -3){ burst(o.position.x, 1, o.position.z, [0xffffff, 0xff7fb0], 6); release(i); }
@@ -1794,7 +1794,7 @@ function bossDefeated(){
   [0, 1, 2].forEach(l => spawnChocLine(l, -14 - l*5, 5, false));
   spawnChoc(1, -36, 0.95, true);
   $('bossHud').hidden = true;
-  showBanner(`${bossName()}를 물리쳤다!`, `${isPal ? '저팔계 용우: "으윽, 대단한걸! 다음엔 안 봐준다!"' : '먹깨비: "으앙~ 다음엔 꼭 다 먹을 거야!"'}  보너스 +${add}점${isPal ? ` · 초콜릿 +${PAL.gift.toLocaleString()}개` : ''}`);
+  showBanner(`${bossName()}를 물리쳤다!`, `${isPal ? '저팔계 용우: "으윽, 대단한걸! 다음엔 안 봐준다!"' : '먹깨비: "으앙~ 다음엔 꼭 다 먹을 거야!"'}  보너스 +${add}점${isPal ? ` · 초콜릿 +${PK().gift.toLocaleString()}개` : ''}`);
   SFX.win(); musicEra(eraIdx);
 }
 function updateBoss(dt, playing){
@@ -3098,7 +3098,7 @@ $('qPad').addEventListener('click', e => { const b = e.target.closest('button');
 const scoreNow = () => cpBase + Math.floor((Math.floor(dist) + chocs*10 + golds*50 + bonus)*DF.score);
 function bankRun(){
   const score = scoreNow(), isBest = score > best;
-  const earn = Math.round((chocs + golds*5) * (has('acc', 'crown') ? 1.3 : 1)), pocket = Math.round(earn*SHOP_RATE);
+  const earn = Math.round((chocs + golds*5) * (has('acc', 'crown') ? 1.3 : 1)), pocket = Math.round(earn*SHOP_RATE*(DF.choc || 1));
   total += earn; wallet += pocket; const misGot = missionsAfterRun();
   if (isBest) best = score;
   return { score, isBest, pocket, misGot };
