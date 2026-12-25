@@ -78,6 +78,15 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 .cpBtn{background:#ff7a3d;color:#fff;box-shadow:0 5px 0 #a83a12}
 #autoBtn{position:absolute;left:14px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 94px);min-height:40px;padding:4px 14px;font-size:15px;background:rgba(20,13,46,.6);color:#fff;box-shadow:none}
 #autoBtn.on{background:#7cd957;color:#173a0c}
+/* 크리스마스 */
+.xmasPill{font-size:15px;padding:5px 14px;border-radius:99px;background:#b5172f;border:2px solid #ffe08a;color:#fff}
+#xmasOv,.xmasOn:not(.clubOn) #startOv{background:radial-gradient(circle at 50% 18%,rgba(255,240,200,.28),transparent 45%),linear-gradient(#0f3d3a,#14233f 60%,#3a1530)}
+.xmasImg{width:min(430px,92vw)}
+.snow{display:none;position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.xmasOn .snow{display:block}
+.snow i{position:absolute;top:-12px;border-radius:50%;background:#fff;opacity:.8;animation:snow linear infinite}
+@keyframes snow{to{transform:translate(30px,105vh)}}
+@media(prefers-reduced-motion:reduce){.snow i{animation:none;display:none}}
 /* 일일보상 30일 달력 */
 .dailyBtn{background:#7cd957;color:#173a0c;box-shadow:0 5px 0 #3f8a24;position:relative}
 .dailyBtn.new::after{content:"";position:absolute;top:-3px;right:2px;width:16px;height:16px;border-radius:50%;background:#ff3b5c;border:3px solid #fff}
@@ -266,8 +275,10 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
   <button id="pauseBtn" class="pauseTop" hidden aria-label="일시정지">Ⅱ</button>
 
   <div class="ov" id="startOv">
+    <div class="snow" id="snow" aria-hidden="true"></div>
     <h1><small>시간 도둑을 쫓아라</small>초코 타임 러너</h1>
     <div class="noticePill" id="noticePill" hidden></div>
+    <div class="xmasPill" id="xmasPill" hidden>🎄 산타 썰매가 선물을 떨어뜨려요!</div>
     <div class="partyPill" id="partyPill"></div>
     <div class="hero"><img id="heroImg" alt="주인공 세은 캐릭터"><div><b>주인공 · 세은</b><span>초콜릿을 세상에서 제일 좋아하는 시간 마을의 꼬마 달리기 선수</span></div></div>
     <div class="diffBox"><div class="diffRow" id="diffRow" role="group" aria-label="난이도 고르기"></div><div id="diffInfo" aria-live="polite"></div></div>
@@ -331,6 +342,15 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
   </div>
 
   <div id="notice" role="status" aria-live="polite"><b>📢 공지</b><span id="noticeT"></span></div>
+
+  <div class="ov" id="xmasOv" hidden>
+    <h1><small>산타 할아버지가 왔어요</small>메리 크리스마스!</h1>
+    <img id="xmasImg" class="xmasImg" alt="선물을 가득 실은 썰매를 탄 산타 할아버지와 썰매를 끄는 순록 초롱이">
+    <div class="gift" id="xmasGift"></div>
+    <p>달리다 보면 산타 썰매가 하늘을 지나가요. 떨어지는 선물 상자를 주워 보세요!</p>
+    <div class="walletTxt" id="xmasWallet"></div>
+    <button id="xmasClose">고마워요, 산타 할아버지!</button>
+  </div>
 
   <div class="ov" id="dailyOv" hidden>
     <h1>일일보상</h1>
@@ -1321,8 +1341,15 @@ const SONG = {
   roots: [48,45,41,43, 48,45,41,43],
 };
 // 시대마다 빠르기 · 조 · 악기 소리를 바꿔 편곡
+const JINGLE = {
+  lead: [76,null,76,null,76,null,null,null, 76,null,76,null,76,null,null,null, 76,null,79,null,72,null,74,null, 76,null,null,null,null,null,null,null,
+         77,null,77,null,77,null,77,null, 77,null,76,null,76,null,76,null, 76,null,74,null,74,null,76,null, 74,null,null,null,79,null,null,null],
+  roots: [48,48,48,48, 41,48,50,43],
+};
+let xmasOn = false;   // 크리스마스 이벤트 분위기 (아래 '크리스마스'에서 켜고 꺼요)
 let clubOn = false;   // 저녁 7시 클럽 파티 분위기 (아래 '클럽 파티'에서 켜고 꺼요)
 const STYLES = {
+  xmas:   { bpm:186, tr:5,  lead:'triangle', leadVol:0.13, bass:'triangle', bassVol:0.13, drum:'bells', song:JINGLE },
   club:   { bpm:128, tr:-3, lead:'sawtooth', leadVol:0.05, bass:'sawtooth', bassVol:0.1, drum:'club', filter:2600 },
   stone:  { bpm:126, tr:0,  lead:'triangle', leadVol:0.12, bass:'triangle', bassVol:0.17, drum:'tom' },
   castle: { bpm:112, tr:-2, lead:'square',   leadVol:0.045, bass:'triangle', bassVol:0.16, drum:'soft' },
@@ -1366,9 +1393,14 @@ function mKick(t, kind){
 }
 function scheduleStep(i, t){
   const st = mStyle, e = 60/st.bpm/2, k = i % 8;
-  const m = SONG.lead[i % 64];
+  const song = st.song || SONG, m = song.lead[i % 64];
   if (m != null) mNote(m + st.tr, t, e*1.7, st.lead, st.leadVol, st.filter);
-  const root = SONG.roots[Math.floor((i % 64)/8)] + st.tr;
+  const root = song.roots[Math.floor((i % 64)/8)] + st.tr;
+  if (st.drum === 'bells'){   // 썰매 방울 소리
+    if (m != null) mNote(m + st.tr + 12, t, e*2.4, 'sine', 0.05);
+    if (k % 4 === 0) mNote(root + (k === 4 ? 7 : 0), t, e*2.6, st.bass, st.bassVol); if (k % 2 === 0) mNoise(t, 0.05, k % 4 ? 0.035 : 0.07, 9000); if (k === 0) mKick(t, 'soft');
+    return;
+  }
   if (st.drum === 'club'){   // 쿵짝쿵짝: 박자마다 킥, 엇박 베이스와 하이햇, 2·4박 박수
     if (k % 2 === 0) mKick(t, 'synth'); else { mNote(root, t, e*0.9, st.bass, st.bassVol, 700); mNoise(t, 0.05, 0.07, 8000); }
     if (k === 2 || k === 6) mNoise(t, 0.14, 0.13, 1800);
@@ -1394,7 +1426,7 @@ function musicStop(){
   if (musicTimer){ clearInterval(musicTimer); musicTimer = null; }
   if (musicGain){ const t = ac.currentTime; musicGain.gain.cancelScheduledValues(t); musicGain.gain.setValueAtTime(musicGain.gain.value, t); musicGain.gain.linearRampToValueAtTime(0.0001, t + 0.25); }
 }
-function musicEra(era){ mStyle = clubOn ? STYLES.club : STYLES[themeOf(era).key]; }
+function musicEra(era){ mStyle = clubOn ? STYLES.club : xmasOn ? STYLES.xmas : STYLES[themeOf(era).key]; }
 
 /* ================= 상태 ================= */
 const $ = id => document.getElementById(id);
@@ -1429,6 +1461,7 @@ function applyTheme(era, announce){
     skyMat.uniforms.top.value.setHex(0x140632); skyMat.uniforms.bot.value.setHex(0x7a35b0); scene.fog.color.setHex(0x7a35b0);
     hemi.color.setHex(0xf6e4ff); hemi.groundColor.setHex(0x7a55b0); sun.color.setHex(0xffd0f2); sideMat.color.setHex(0x43207a); cloudMat.color.setHex(0x8a55bd);
   }
+  if (xmasOn && !clubOn && t.key !== 'space'){ sideMat.color.setHex(t.key === 'volcano' ? 0xbfa9b4 : 0xeaf2fb); cloudMat.color.setHex(0xffffff); }   // 눈 덮인 길가
   buildBackdrop(t); if (typeof fxTheme === 'function') fxTheme(t);
   $('chap').textContent = `${era+1}장 · ${t.name}` + (isBossStage(era) ? ' · 보스' : '');
   if (announce){
@@ -1488,9 +1521,21 @@ function spawnRow(z){
   else if (lowL.length && Math.random() < 0.6) spawnChocLine(lowL[0], z, 5, true);
   if (powerReady && free.length){ spawnPower(free[Math.random()*free.length|0], z - 7); powerReady = false; }
 }
+const XDECO = [
+  () => { const g = new THREE.Group(); g.add(mesh(G.cyl(0.18, 0.24, 0.7, 6), mat(0x7a4a2a), 0, 0.35)); [[1.35, 1.5, 1.2], [1.05, 1.3, 2.05], [0.7, 1.1, 2.85]].forEach(([q, h, y]) => { g.add(mesh(new THREE.ConeGeometry(q, h, 9), mat(0x1f8a4c, 0.12), 0, y)); });
+    [[0.8, 0.95, 0.75, 0xff4d5e], [-0.75, 1.0, 0.75, 0xffd23f], [0.1, 1.75, 0.92, 0x5ad1ff], [-0.4, 2.45, 0.6, 0xff4d5e], [0.45, 2.35, 0.6, 0xffd23f]].forEach(([x, y, z, c]) => g.add(mesh(new THREE.SphereGeometry(0.14, 8, 6), mat(c, 0.7), x, y, z, false)));
+    g.add(mesh(new THREE.OctahedronGeometry(0.3, 0), mat(0xffd23f, 1), 0, 3.6, 0, false)); return g; },
+  () => { const g = new THREE.Group(); [[0.75, 0.65], [0.55, 1.65], [0.38, 2.4]].forEach(([q, y]) => g.add(mesh(new THREE.SphereGeometry(q, 12, 9), mat(0xffffff, 0.12), 0, y))); [-0.13, 0.13].forEach(x => g.add(mesh(new THREE.SphereGeometry(0.05, 6, 5), mat(0x2b1d5c), x, 2.5, 0.35, false)));
+    const n = mesh(new THREE.ConeGeometry(0.07, 0.4, 6), mat(0xff8a2a, 0.3), 0, 2.38, 0.5, false); n.rotation.x = Math.PI/2; g.add(n); g.add(mesh(G.cyl(0.42, 0.42, 0.14, 12), mat(0xd7263d, 0.2), 0, 2.08, 0, false)); return g; },
+  () => { const g = new THREE.Group(); for (let i = 0; i < 6; i++) g.add(mesh(G.cyl(0.16, 0.16, 0.4, 8), mat(i % 2 ? 0xffffff : 0xe0213b, 0.2), 0, 0.2 + i*0.4)); const h = mesh(new THREE.TorusGeometry(0.42, 0.16, 8, 14, Math.PI), mat(0xe0213b, 0.2), 0.42, 2.4); g.add(h); return g; },
+];
 function spawnDeco(z){
   const tk = themeOf(eraAtSpawn()).key, list = DECO[tk];
   [-1, 1].forEach(s => {
+    if (xmasOn && Math.random() < 0.45){   // 크리스마스 트리 · 눈사람 · 지팡이 사탕
+      const i = Math.random()*XDECO.length|0, d = take('xmas_d' + i, () => { const g = XDECO[i](); g.userData.kind = 'deco'; return g; });
+      d.position.set(s*rnd(5.5, 12), 0, z + rnd(-2, 2)); d.rotation.y = 0; d.scale.setScalar(rnd(0.85, 1.25)); return;
+    }
     if (Math.random() < 0.75){
       const i = Math.random()*list.length|0;
       const d = take(tk + '_d' + i, () => { const g = list[i](); g.userData.kind = 'deco'; return g; });
@@ -2526,6 +2571,7 @@ let ambKind = 'stone';
 function fxTheme(t){
   ambKind = t.key; ambMat.color.setHex(AMB_COL[t.key][0]);
   sunRays.material.color.setHex(SUN_COL[t.key]); sunHalo.material.color.setHex(SUN_COL[t.key]);
+  if (xmasOn) ambMat.color.setHex(0xffffff);
   sunRays.visible = sunHalo.visible = !t.stars && !clubOn;
   // 밝은 미래 도시는 빛 번짐을 약하게 (화면이 하얗게 뜨지 않게)
   if (bloomPass){ const B = { stone:[0.4, 0.93], castle:[0.45, 0.9], future:[0.18, 0.985], volcano:[0.35, 0.93], space:[0.3, 0.95] }[t.key]; bloomPass.strength = B[0]; bloomPass.threshold = B[1]; }
@@ -2558,7 +2604,7 @@ function fxUpdate(dt, move, playing){
     fxSpark(P.x + rnd(-0.3, 0.3), P.y + rnd(0.1, 0.8), 0.35, trailCol.getHex(), 1, 0.6, rocketT > 0 ? 0.5 : 0.3, 0.5, true);
   }
   // 떠다니는 입자
-  const [, , spd] = AMB_COL[ambKind], fall = ambKind === 'castle';
+  const [, , spd] = AMB_COL[ambKind], fall = xmasOn || ambKind === 'castle';
   for (let i = 0; i < AMB_N; i++){
     const j = i*3; ambVel[i] += dt*spd;
     ambPos[j] += Math.sin(ambVel[i])*dt*(fall ? 1.2 : 0.4);
@@ -3030,7 +3076,7 @@ setWeapon();
 
 /* ================= 게임 흐름 ================= */
 function reset(cp){
-  carT = 0; carGo = false; carSprite.visible = false;
+  carT = 0; carGo = false; carSprite.visible = false; santaT = 6; santaOn = false; santa.visible = false;
   clubChocs = clubSeen = 0; isPal = false; palAt = Math.random()*PAL_PICK|0;  volc = cp >= 1; space = cp === 2; cpBase = [0, CP_SCORE, SPACE_SCORE][cp] || 0; carFly = false;
   for (let i = active.length - 1; i >= 0; i--) release(i);
   for (const p of parts){ scene.remove(p); (p.userData.t === 'd' ? dustPool : partPool).push(p); } parts.length = 0; fxClear(); resetPodo(); resetArsenal();
@@ -3045,7 +3091,7 @@ function reset(cp){
   applyTheme(0, false);
   for (let z = 0; z > CFG.spawnZ; z -= 7) spawnDeco(z);
 }
-function showOnly(id){ ['startOv','storyOv','overOv','pauseOv','quizOv','rankOv','shopOv','misOv','carOv','partyOv','dailyOv'].forEach(k => $(k).hidden = k !== id); }
+function showOnly(id){ ['startOv','storyOv','overOv','pauseOv','quizOv','rankOv','shopOv','misOv','carOv','partyOv','dailyOv','xmasOv'].forEach(k => $(k).hidden = k !== id); }
 
 /* 체크포인트: 세은이와 포도가 초코 자동차를 타고 화산으로 달려가요
    carT 남은 주행 시간(초). 주행 중에는 rocketT를 함께 채워 빠르고 부딪히지 않지만, 하늘이 아니라 길 위를 달려요 */
@@ -3361,7 +3407,7 @@ addEventListener('keydown', e => {
   if (m && state === 'play'){ e.preventDefault(); if (!e.repeat) act(m); }
   if (state === 'play' && !e.repeat){ if (e.code === 'KeyE') useUlt(); else if (e.code === 'KeyF') useWeapon(); }
   if (state === 'quiz'){ if (/^[0-9]$/.test(e.key)) quizKey(e.key); else if (e.key === 'Backspace') quizKey('del'); else if (e.key === 'Enter') quizKey('ok'); e.preventDefault(); return; }
-  if (e.key === 'Enter' && (state === 'ready' || state === 'over') && $('storyOv').hidden && $('carOv').hidden && $('partyOv').hidden && $('dailyOv').hidden) state === 'over' ? restart() : start();
+  if (e.key === 'Enter' && (state === 'ready' || state === 'over') && $('storyOv').hidden && $('carOv').hidden && $('partyOv').hidden && $('dailyOv').hidden && $('xmasOv').hidden) state === 'over' ? restart() : start();
   if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') setPause(state === 'play');
 });
 // 스와이프
@@ -3535,6 +3581,73 @@ const disco = (() => {
     m.geometry.translate(0, -15, 0); m.userData.i = i; g.add(m); return m; });
   g.position.set(0, 14, -46); g.visible = false; scene.add(g); return g;
 })();
+/* ================= 크리스마스 이벤트 (매년 12월 24일 ~ 31일, 한국 시간) =================
+   눈 내리는 길 · 징글벨 · 트리와 눈사람. 산타 썰매가 하늘을 지나가며 선물 상자를 떨어뜨리고, 해마다 한 번 큰 선물을 받아요 */
+const XMAS = { from:'12-24', to:'12-31', gift:2000, box:20, every:[20, 28] };
+let santaT = 6, santaOn = false, santaX = 0, santaDrop = 0, xmasDone = '';
+function drawSanta(g){   // 440×200, 오른쪽으로 날아가는 썰매
+  g.lineJoin = g.lineCap = 'round'; g.strokeStyle = OUT; g.lineWidth = 4;
+  const sh = (f, c, w = 4) => { g.beginPath(); f(); g.closePath(); g.fillStyle = c; g.fill(); if (w){ g.lineWidth = w; g.strokeStyle = OUT; g.stroke(); } };
+  const dot = (x, y, q, c, w = 3) => sh(() => g.arc(x, y, q, 0, 7), c, w), ln = (pts, c, w) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); pts.forEach(([x, y]) => g.lineTo(x, y)); g.stroke(); };
+  // 고삐
+  ln([[176, 118], [250, 104], [318, 112]], OUT, 6); ln([[176, 118], [250, 104], [318, 112]], '#ffd23f', 3);
+  // 선물 자루
+  sh(() => { g.moveTo(24, 128); g.quadraticCurveTo(4, 60, 50, 48); g.quadraticCurveTo(100, 54, 96, 128); }, '#9a5b33'); ln([[34, 58], [68, 58]], '#ffd23f', 6);
+  sh(() => g.rect(30, 26, 28, 26), '#5ad1ff'); ln([[44, 26], [44, 52]], '#fff', 5); sh(() => g.rect(58, 32, 22, 20), '#7cd957'); ln([[69, 32], [69, 52]], '#e0213b', 4);
+  // 산타
+  sh(() => { g.moveTo(92, 134); g.quadraticCurveTo(88, 80, 130, 78); g.quadraticCurveTo(170, 82, 166, 134); }, '#d7263d'); ln([[130, 84], [130, 128]], '#fff', 9); ln([[94, 116], [164, 116]], OUT, 9); sh(() => g.rect(122, 108, 17, 16), '#ffd23f', 3);
+  dot(129, 58, 25, '#ffd9bf'); sh(() => { g.moveTo(103, 58); g.quadraticCurveTo(100, 104, 130, 106); g.quadraticCurveTo(162, 104, 156, 58); g.quadraticCurveTo(142, 72, 130, 70); g.quadraticCurveTo(116, 72, 103, 58); }, '#fff');
+  sh(() => { g.moveTo(103, 44); g.quadraticCurveTo(112, 8, 138, 12); g.quadraticCurveTo(108, 0, 84, 26); g.quadraticCurveTo(96, 24, 103, 44); g.lineTo(155, 44); g.quadraticCurveTo(152, 18, 138, 12); }, '#d7263d'); sh(() => rr(g, 97, 38, 64, 13, 6), '#fff', 3); dot(84, 27, 8, '#fff');
+  dot(121, 58, 2.8, OUT, 0); dot(140, 58, 2.8, OUT, 0); dot(131, 66, 5, '#ffb59a', 2); g.strokeStyle = '#c0392b'; g.lineWidth = 3; g.beginPath(); g.arc(131, 77, 7, 0.2, Math.PI - 0.2); g.stroke();
+  ln([[158, 96], [184, 74]], OUT, 19); ln([[158, 96], [184, 74]], '#d7263d', 12); dot(188, 70, 9, '#fff');
+  // 썰매
+  sh(() => { g.moveTo(10, 100); g.quadraticCurveTo(2, 164, 50, 168); g.lineTo(160, 168); g.quadraticCurveTo(206, 164, 200, 116); g.quadraticCurveTo(186, 134, 164, 132); g.lineTo(40, 130); g.quadraticCurveTo(22, 126, 10, 100); }, '#1f8a4c'); ln([[34, 148], [178, 148]], '#ffd23f', 5);
+  [[60, 168], [150, 168]].forEach(([x, y]) => ln([[x, y], [x, 184]], OUT, 6)); ln([[24, 186], [196, 186], [216, 172]], OUT, 11); ln([[24, 186], [196, 186], [216, 172]], '#ffd23f', 5);
+  // 순록 초롱이: 지팡이 사탕 뿔과 목에 건 초롱불
+  [[300, 136, 280, 172], [314, 140, 306, 178], [352, 138, 372, 168], [362, 132, 392, 154]].forEach(([a, b, c, d]) => { ln([[a, b], [c, d]], OUT, 14); ln([[a, b], [c, d]], '#a86b3c', 8); });
+  dot(282, 108, 9, '#fff4e0'); sh(() => g.ellipse(328, 120, 48, 27, 0, 0, 7), '#b87a47'); sh(() => g.ellipse(326, 132, 32, 11, 0, 0, 7), '#f3d9b8', 0); sh(() => { g.moveTo(298, 98); g.quadraticCurveTo(326, 88, 350, 100); g.lineTo(346, 126); g.quadraticCurveTo(322, 132, 302, 124); }, '#7b4fd6', 3);
+  sh(() => { g.moveTo(352, 110); g.lineTo(368, 66); g.lineTo(396, 78); g.lineTo(374, 128); }, '#b87a47');
+  [[372, 54, -1], [394, 52, 1]].forEach(([x, y, d]) => { const pts = [[x, y], [x + d*4, y - 26], [x + d*16, y - 36], [x + d*24, y - 24]]; ln(pts, OUT, 12); ln(pts, '#fff', 7); g.setLineDash([6, 7]); ln(pts, '#e0213b', 7); g.setLineDash([]); });
+  sh(() => g.ellipse(362, 64, 14, 7, -0.4, 0, 7), '#b87a47', 3); dot(386, 68, 23, '#b87a47', 4); sh(() => g.ellipse(406, 78, 17, 13, 0.1, 0, 7), '#f3d9b8', 3); sh(() => g.ellipse(414, 72, 5, 4, 0, 0, 7), '#4a2a1a', 0); dot(390, 62, 3.6, OUT, 0); dot(391, 61, 1.2, '#fff', 0); dot(382, 76, 4, 'rgba(255,120,120,.55)', 0);
+  dot(372, 116, 17, 'rgba(255,224,130,.4)', 0); sh(() => rr(g, 364, 106, 17, 20, 5), '#ffd23f', 3);
+}
+const santaTex = (() => { const [c, g] = canvas(440, 200); drawSanta(g); return new THREE.CanvasTexture(c); })();
+const santa = new THREE.Sprite(new THREE.SpriteMaterial({ map:santaTex, transparent:true, fog:false, depthWrite:false })); santa.scale.set(11, 5, 1); santa.visible = false; scene.add(santa);
+const giftTex = [['#e0213b', '#ffe08a'], ['#1f8a4c', '#ff6f91'], ['#3f8bff', '#ffffff']].map(([a, b]) => { const [c, g] = canvas(128, 128); g.lineJoin = 'round'; g.lineWidth = 6; g.strokeStyle = OUT;
+  g.fillStyle = a; rr(g, 20, 52, 88, 64, 8); g.fill(); g.stroke(); rr(g, 14, 38, 100, 24, 7); g.fill(); g.stroke(); g.fillStyle = b; g.fillRect(56, 41, 16, 72); [-1, 1].forEach(d => { g.beginPath(); g.ellipse(64 + d*17, 25, 17, 11, d*0.35, 0, 7); g.fill(); g.lineWidth = 5; g.stroke(); }); return new THREE.CanvasTexture(c); });
+function buildGift(){
+  const g = new THREE.Group(), glow = new THREE.Sprite(new THREE.SpriteMaterial({ map:dustTex, color:0xffe08a, blending:THREE.AdditiveBlending, transparent:true, depthWrite:false, opacity:0.7 })); glow.scale.setScalar(2.4); g.add(glow);
+  const b = new THREE.Sprite(new THREE.SpriteMaterial({ map:giftTex[Math.random()*3|0], transparent:true })); b.scale.set(1.25, 1.25, 1); g.add(b); g.userData.kind = 'gift'; return g;
+}
+function gotGift(o){
+  wallet += XMAS.box; RUN.gift += XMAS.box; saveWallet(); SFX.gold(); buzz(25); burst(o.position.x, o.position.y, 0, [0xff4d5e, 0x7cd957, 0xffd23f, 0xffffff], 16); popup(`🎁 상점 초콜릿 +${XMAS.box}!`, '#ffe08a');
+}
+function dropGift(lane){   // 장애물과 겹치지 않는 자리에만
+  const z = [-26, -32, -38, -44].find(z => !laneBlocked(lane, z, ['obs', 'gate', 'power', 'gift'])); if (z === undefined || portalZ !== null && portalZ > -60) return;
+  const o = take('gift', buildGift); o.position.set(CFG.lanes[lane], 8, z); Object.assign(o.userData, { by:0.95, vy:0, falling:true });
+}
+function xmasUpdate(dt, playing){
+  if (playing && xmasOn && !santaOn && mode === 'run' && carT <= 0 && (santaT -= dt) <= 0){ santaOn = true; santaX = -24; santaDrop = 0; sayOn(seeunSay, '산타 할아버지다!'); popup('🎅 호호호! 메리 크리스마스!', '#ffe08a', true); [0, 0.18, 0.36, 0.54].forEach(d => tone(1568, 1568, 0.09, 'sine', 0.06, d)); }
+  if (!santaOn){ santa.visible = false; return; }
+  if (playing) santaX += dt*7.5;
+  santa.visible = true; santa.position.set(santaX, 10.2 + Math.sin(time*2.4)*0.5, -34); santa.material.rotation = Math.sin(time*2.4 + 1)*0.05;
+  if (playing && Math.random() < 0.6) fxSpark(santaX - rnd(3, 5), santa.position.y + rnd(0, 1.4), -34, [0xffe08a, 0xffffff], 1, 1, 1.2, 0.9, true);
+  if (playing && mode === 'run' && santaDrop < 3 && santaX > CFG.lanes[santaDrop]) dropGift(santaDrop++);
+  if (santaX > 26){ santaOn = false; santaT = rnd(...XMAS.every); }
+}
+function setXmas(on){ xmasOn = on; document.body.classList.toggle('xmasOn', on); $('xmasPill').hidden = !on; applyTheme(eraIdx, false); if (mode !== 'boss') musicEra(eraIdx); if (!on) santaOn = false; }
+function xmasTick(){
+  const day = kst().day, md = day.slice(5), on = md >= XMAS.from && md <= XMAS.to, year = day.slice(0, 4);
+  if (on !== xmasOn) setXmas(on);
+  let got = xmasDone === year; try { got = got || localStorage.getItem('tr_xmas') === year; } catch(e){}
+  if (!on || got || !(state === 'play' || state === 'ready' && !$('startOv').hidden)) return;
+  xmasDone = year; try { localStorage.setItem('tr_xmas', year); } catch(e){} wallet += XMAS.gift; saveWallet(); refreshWallet();
+  if (state === 'play'){ SFX.gold(); showBanner('🎅 메리 크리스마스!', `산타의 선물로 상점 초콜릿 ${XMAS.gift.toLocaleString()}개를 받았어요`); }
+  else { $('xmasImg').src = santaTex.image.toDataURL(); $('xmasGift').textContent = `🎁 초콜릿 ${XMAS.gift.toLocaleString()}개를 받았어요!`; $('xmasWallet').textContent = walletText(); showOnly('xmasOv'); }
+}
+$('snow').append(...Array.from({ length:26 }, (_, i) => { const e = document.createElement('i'), q = 4 + i*7 % 6; e.style.cssText = `left:${i*37 % 100}%;width:${q}px;height:${q}px;animation-duration:${7 + i*5 % 7}s;animation-delay:-${i*13 % 11}s`; return e; }));
+$('xmasClose').addEventListener('click', () => { audioOn(); SFX.win(); showOnly('startOv'); refreshWallet(); });
+setInterval(xmasTick, 1000);
 function clubUpdate(dt){
   if (!clubOn) return;
   disco.userData.ball.rotation.y += dt*0.8;
@@ -3760,6 +3873,9 @@ function update(dt){
       if (playing && Math.abs(o.position.z) < 0.9 && Math.abs(o.position.x - P.x) < 0.95 && o.position.y > P.y - 0.4 && o.position.y < P.y + h + 0.5){
         gotBone(o); release(i); continue;
       }
+    } else if (u.kind === 'gift'){
+      if (u.falling){ u.vy -= 14*dt; o.position.y += u.vy*dt; if (o.position.y <= u.by){ o.position.y = u.by; u.falling = false; } } else o.position.y = u.by + Math.sin(time*4)*0.12;
+      if (playing && Math.abs(o.position.z) < 0.9 && Math.abs(o.position.x - P.x) < 1.0 && o.position.y > P.y - 0.4 && o.position.y < P.y + 2.6){ gotGift(o); release(i); continue; }
     } else if (u.kind === 'power'){
       o.position.y = u.by + Math.sin(time*4)*0.15; o.children[0].material.rotation = Math.sin(time*3)*0.2;
       if (playing && Math.abs(o.position.z) < 0.9 && Math.abs(o.position.x - P.x) < 1.0 && P.y < 2.6){
@@ -3780,7 +3896,7 @@ function update(dt){
   }
 
   fxUpdate(dt, move, playing);
-  podoUpdate(dt, move, playing); arsenalUpdate(dt, playing); carUpdate(dt, move, playing); clubUpdate(dt); clubCount();
+  podoUpdate(dt, move, playing); arsenalUpdate(dt, playing); carUpdate(dt, move, playing); clubUpdate(dt); clubCount(); xmasUpdate(dt, playing);
   // 파티클
   for (let i = parts.length - 1; i >= 0; i--){
     const p = parts[i], u = p.userData;
@@ -3852,7 +3968,7 @@ reset(); applyGfx(); restore(); muteLabel(); refreshWallet();
 scene.traverse(o => { const m = o.material; if (m && m.map){ m.map.anisotropy = MAX_ANISO; m.map.needsUpdate = true; } });
 $('heroImg').src = FR.v.image.toDataURL();
 $('best').textContent = '최고 ' + best;
-partyTick(); dailyTick();
+xmasTick(); partyTick(); dailyTick();
 requestAnimationFrame(loop);
 }
 </script>
