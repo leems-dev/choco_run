@@ -935,15 +935,9 @@ try {
   if (u && u.w && typeof u.w === 'object') for (const k in u.w) UP.w[k] = Math.max(0, Math.min(5, u.w[k]|0));
   if (u && u.i && typeof u.i === 'object') for (const k in u.i) UP.i[k] = Math.max(0, Math.min(5, u.i[k]|0));
 } catch(e){}
-// 테스트 게임(Claude 링크)만: 이 값을 바꿔 올리면 다음에 열 때 한 번 강화(무기 · 파워업)가 0단계로 돌아가요. 산 물건은 남아요
+// Claude 링크(아티팩트)인지. 테스트 기능(testOn)은 그중에서도 이 게임의 주인에게만 켜져요 (아래 '테스트 모드')
 const TEST_HOST = /(^|\.)claude(usercontent)?\.(ai|com)$/.test(location.hostname), TEST_UP_RESET = '2026-12-23-1';
-if (TEST_HOST) cpGot = { normal:1, hard:1, space:1 };   // 테스트 게임은 보통 · 어려움에서 화산 · 우주(체크포인트)부터 바로 출발할 수 있어요
-try {
-  if (TEST_HOST && localStorage.getItem('tr_test_up_reset') !== TEST_UP_RESET){
-    UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0, w:{}, i:{} };
-    localStorage.setItem('tr_up', JSON.stringify(UP)); localStorage.setItem('tr_test_up_reset', TEST_UP_RESET);
-  }
-} catch(e){}
+let testOn = false;
 const magnetDur = () => CFG.magnetTime + 2*UP.magnet;
 // 아이템 특수 효과 (머리 장식 · 신발)
 const PERK = {
@@ -2313,8 +2307,6 @@ function runBossAct(dt, iv){
 const SHOP_RATE = 0.5;   // 한 판에서 먹은 초콜릿 중 상점용으로 쌓이는 비율
 let wallet = 0;
 try { wallet = +localStorage.getItem('tr_wallet') || 0; } catch(e){}
-// 테스트 게임(Claude 링크)은 열 때마다 초콜릿 999,999개로 시작해요. 깃허브 페이지의 실제 게임에는 적용되지 않아요
-if (TEST_HOST) wallet = 999999;
 const saveWallet = () => { try { localStorage.setItem('tr_wallet', wallet); } catch(e){} };
 const saveCos = () => { try { localStorage.setItem('tr_cos', JSON.stringify(COS)); localStorage.setItem('tr_up', JSON.stringify(UP)); } catch(e){} };
 const SHOP = {
@@ -3380,7 +3372,7 @@ function finishGame(type){
   }, 200);
 }
 function setPause(on){
-  if (state === 'play' && on){ state = 'pause'; $('cpTest').hidden = !TEST_HOST || space || mode !== 'run'; $('cpTest').textContent = volc ? '🚀 우주로 (테스트용)' : '🌋 화산으로 (테스트용)'; $('pauseOv').querySelector('.bossGo').hidden = !TEST_HOST || mode !== 'run'; showOnly('pauseOv'); musicStop(); }
+  if (state === 'play' && on){ state = 'pause'; $('cpTest').hidden = !testOn || space || mode !== 'run'; $('cpTest').textContent = volc ? '🚀 우주로 (테스트용)' : '🌋 화산으로 (테스트용)'; $('pauseOv').querySelector('.bossGo').hidden = !testOn || mode !== 'run'; showOnly('pauseOv'); musicStop(); }
   else if (state === 'pause' && !on){ state = 'play'; showOnly(null); last = performance.now(); audioOn(); musicStart(false); }
 }
 
@@ -3777,18 +3769,44 @@ $('quitBtn').addEventListener('click', () => { if (state !== 'pause') return; ba
 // 테스트 게임(Claude 링크)에서만 보이는 버튼: 체크포인트 점수까지 가지 않고 화산을 확인
 // 테스트 게임 전용: 고른 보스 앞으로 순간이동 (첫 화면에서 누르면 바로 시작해서 이동)
 function warpToBoss(pal){
-  if (!TEST_HOST) return;
+  if (!testOn) return;
   if (state === 'pause') setPause(false); else if (state === 'ready') start();
   if (state !== 'play' || mode !== 'run') return;
   if (carT > 0){ carT = 0; carGo = false; rocketT = 0; carSprite.visible = false; podo.visible = dog.st !== 'off'; }
   for (let i = active.length - 1; i >= 0; i--) if (['obs', 'gate', 'portal'].includes(active[i].userData.kind)) release(i);
   curGate = null; portalZ = null; tintFlash('#ffffff'); palForce = pal; startBoss(); palForce = null; boss.position.z = -40;
 }
-if (TEST_HOST){
-  $('startOv').querySelector('.bossGo').hidden = false;
-  document.querySelectorAll('.bossGo button').forEach(b => { b.addEventListener('click', () => warpToBoss(b.dataset.pal === '1')); b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }); });
+document.querySelectorAll('.bossGo button').forEach(b => { b.addEventListener('click', () => warpToBoss(b.dataset.pal === '1')); b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }); });
+$('cpTest').addEventListener('click', () => { if (state !== 'pause' || !testOn) return; setPause(false); if (mode === 'run') volc ? enterSpace() : enterVolcano(); });
+/* ================= 테스트 모드: Claude 링크에서 이 게임의 주인에게만 =================
+   초콜릿 999,999개 · 모든 체크포인트 · 순간이동. 링크로 들어온 다른 사람은 진짜 게임처럼 0개부터 모아요 */
+function enableTest(){
+  testOn = true; cpGot = { normal:1, hard:1, space:1 }; wallet = 999999;
+  try {
+    localStorage.setItem('tr_owner', '1');
+    if (localStorage.getItem('tr_test_up_reset') !== TEST_UP_RESET){ UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0, w:{}, i:{} }; saveCos(); localStorage.setItem('tr_test_up_reset', TEST_UP_RESET); }
+  } catch(e){}
+  $('startOv').querySelector('.bossGo').hidden = false; showCp(); refreshWallet();
 }
-if (TEST_HOST) $('cpTest').addEventListener('click', () => { if (state !== 'pause') return; setPause(false); if (mode === 'run') volc ? enterSpace() : enterVolcano(); });
+// 예전에 테스트 기능이 켜졌던 다른 사람의 기기: 테스트로 얻은 것을 한 번 되돌려요 (이전 값은 tr_guest_bak에 보관)
+function cleanGuest(){
+  try {
+    if (localStorage.getItem('tr_test_up_reset') === null) return;
+    if (state !== 'ready'){ setTimeout(cleanGuest, 1000); return; }   // 달리는 중이면 처음 화면으로 돌아온 뒤에
+    const keys = ['tr_wallet', 'tr_cos', 'tr_up', 'tr_cp', 'tr_best', 'tr_rank', 'tr_party', 'tr_xmas', 'tr_daily', 'tr_test_up_reset'], bak = {};
+    keys.forEach(k => { const v = localStorage.getItem(k); if (v !== null) bak[k] = v; localStorage.removeItem(k); });
+    localStorage.setItem('tr_guest_bak', JSON.stringify(bak)); localStorage.setItem('tr_space_mig', '1');
+  } catch(e){ return; }
+  wallet = 0; best = 0; cpGot = {}; partyDone = xmasDone = dailyAsked = ''; daily = { n:0, day:'' };
+  COS = { jersey:'blue', acc:'ribbon', ride:'none', shoe:'basic', dog:'bandana', weapon:'none', owned:['weapon:none', 'jersey:blue', 'acc:ribbon', 'ride:none', 'shoe:basic', 'dog:bandana'] }; UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0, w:{}, i:{} };
+  saveWallet(); saveCos(); setRide(); setWeapon(); rebuildPodo(); rebuildFrames(); $('best').textContent = '최고 0'; showOnly('startOv'); showCp(); refreshWallet();
+}
+if (TEST_HOST) (async () => {
+  let owner = false, known = false;
+  try { const u = window.claude && window.claude.use ? await window.claude.use('user') : null; if (u){ owner = await u.isOwner() === true; known = true; } } catch(e){}
+  if (!known) try { owner = localStorage.getItem('tr_owner') === '1'; } catch(e){}   // 확인이 안 될 때는 전에 주인으로 확인된 기기만
+  if (owner) enableTest(); else { try { localStorage.removeItem('tr_owner'); } catch(e){} cleanGuest(); }
+})();
 $('pauseBtn').addEventListener('click', () => setPause(true));
 $('resumeBtn').addEventListener('click', () => setPause(false));
 function muteLabel(){
