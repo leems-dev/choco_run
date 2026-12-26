@@ -915,7 +915,7 @@ function release(i){
 /* ================= 플레이어 (임시 캐릭터, 이미지로 교체 가능) ================= */
 const OUT = '#2b1d5c';
 /* 세은 꾸미기: 유니폼 색 · 머리 장식 (상점에서 바꿈) */
-const JERSEYS = { blue:['#1c4fc9','#163f9e','#d7263d'], red:['#d62839','#a51d2c','#1f2552'], pink:['#ff6fae','#d94f8c','#7b2cbf'], green:['#25a55f','#1b7d48','#ffd23f'], purple:['#7b4fd6','#5c38a8','#ffd23f'], gold:['#f2b705','#c48f00','#d7263d'] , mint:['#2ec4b6','#1f9488','#ff6fae'], choco:['#7a4a2a','#5a341c','#ffd23f'] };
+const JERSEYS = { blue:['#1c4fc9','#163f9e','#d7263d'], red:['#d62839','#a51d2c','#1f2552'], pink:['#ff6fae','#d94f8c','#7b2cbf'], green:['#25a55f','#1b7d48','#ffd23f'], purple:['#7b4fd6','#5c38a8','#ffd23f'], gold:['#f2b705','#c48f00','#d7263d'] , mint:['#2ec4b6','#1f9488','#ff6fae'], choco:['#7a4a2a','#5a341c','#ffd23f'], galaxy:['#3b2a8c','#271b63','#38c9ff'] };
 // 상점 초기화: 이 값을 바꾸면 모든 기기에서 다음에 열 때 한 번 초콜릿·구매 아이템·강화가 초기화돼요 (이전 값은 tr_shop_bak에 보관)
 const SHOP_RESET = '2026-12-23';
 try {
@@ -939,7 +939,7 @@ try {
 // Claude 링크(아티팩트)인지. 테스트 기능(testOn)은 그중에서도 이 게임의 주인에게만 켜져요 (아래 '테스트 모드')
 const TEST_HOST = /(^|\.)claude(usercontent)?\.(ai|com)$/.test(location.hostname), TEST_UP_RESET = '2026-12-23-1';
 let testOn = false;
-const magnetDur = () => CFG.magnetTime + 2*UP.magnet;
+const magnetDur = () => (CFG.magnetTime + 2*UP.magnet)*hornMult();
 // 아이템 특수 효과 (머리 장식 · 신발)
 const PERK = {
   'acc:ribbon':'', 'acc:star':'초콜릿 줍는 범위가 넓어져요', 'acc:cat':'아슬아슬·나이스 보너스 2배', 'acc:flower':'부활 문제 시간 +3초 (부활할수록 1초씩 줄어요)',
@@ -956,6 +956,7 @@ const WEAPONS = {
   firework:{ name:'폭죽 로켓',       price:1200, dmg:1, shots:5, cd:8,   dur:0.8,  size:0.7, pow:[5,6,7,8,9,10] },
   laser:   { name:'무지개 레이저',   price:1600, dmg:1, shots:6, cd:8,   dur:0,    size:0, pow:[6,7,8,9,10,12] },
   donut:   { name:'대왕 도넛 대포',  price:2200, dmg:8, shots:1, cd:9,   dur:0.8,  size:1.3, pow:[8,9,10,12,13,15] },
+  star:    { name:'별똥별 지팡이',   price:3000, dmg:4, shots:3, cd:9.5, dur:0.7,  size:1,   pow:[10,11,13,15,17,20] },
 };
 // 무기 강화: 단계마다 총 피해는 pow 표대로, 다시 쏘기 시간은 4%씩 짧아져요. 가격은 무기 값의 비율이고 실패는 없어요
 const WP_MAX = 5, WP_COST = [0.2, 0.3, 0.4, 0.55, 0.75];
@@ -971,6 +972,9 @@ const ITEM_UP = {
   'shoe:spring':  { v:[15, 17, 19, 21, 23, 25],          t:v => `점프가 ${v}% 더 높아요` },
   'shoe:feather': { v:[55, 57, 59, 61, 63, 65],          t:v => `공중에서 ${v}% 천천히 내려와요` },
   'shoe:magnet':  { v:[7, 8, 9, 10, 11, 12],             t:v => `${v}m 앞 옆 레인 초콜릿도 끌어와요` },
+  'shoe:luck':    { v:[10, 13, 16, 19, 22, 25],          t:v => `초콜릿을 먹을 때 ${v}% 확률로 하나 더` },
+  'acc:unicorn':  { v:[20, 25, 30, 35, 40, 45],          t:v => `자석 · 방패 · 로켓 · 점수 2배 시간 +${v}%` },
+  'dog:astro':    { v:[5, 6, 7, 8, 9, 10],               t:v => `포도가 보스를 깨물 때마다 초콜릿 ${v}개` },
   'acc:star':     { v:[1.3, 1.38, 1.46, 1.54, 1.62, 1.7], t:v => `초콜릿 줍는 범위 +${Math.round((v/0.85 - 1)*100)}%` },
   'acc:cat':      { v:[2, 2.2, 2.4, 2.6, 2.8, 3],        t:v => `아슬아슬·나이스 보너스 ${v}배` },
   'acc:flower':   { v:[3, 4, 5, 6, 7, 8],                t:v => `부활 문제 시간 +${v}초 (부활할수록 1초씩 줄어요)` },
@@ -983,12 +987,13 @@ const ITEM_UP = {
   'dog:glasses':  { v:[12, 11, 10, 9, 8, 7],             t:v => `뼈다귀 없이도 ${v}초마다 보스를 깨물어요` },
   'dog:wings':    { v:[0.5, 0.46, 0.42, 0.38, 0.34, 0.3], t:v => `포도가 보스에게 ${v}초 만에 날아가요` },
 };
-['skate', 'hover', 'cloud', 'rocket', 'ufo'].forEach(id => ITEM_UP['ride:' + id] = { v:[0, 2, 4, 6, 8, 10], t:(v, lv) => `속도 +${Math.round(RIDES[id].spd*100) + lv}%` + (v ? ` · 달리며 모은 상점 초콜릿 +${v}%` : '') });
+['skate', 'hover', 'cloud', 'rocket', 'dragon', 'ufo', 'ship'].forEach(id => ITEM_UP['ride:' + id] = { v:[0, 2, 4, 6, 8, 10], t:(v, lv) => `속도 +${Math.round(RIDES[id].spd*100) + lv}%` + (v ? ` · 달리며 모은 상점 초콜릿 +${v}%` : '') });
 const itLv = k => UP.i[k] || 0;
 const itVal = (key, id) => { const lv = itLv(key === 'acc' && COS.acc === 'clock' ? 'acc:clock' : key + ':' + id); return ITEM_UP[key + ':' + id].v[lv]; };   // 시계탑 왕관은 자기 단계로 별 머리핀 · 왕관 힘을 써요
 const crownMult = () => has('acc', 'crown') ? 1 + itVal('acc', 'crown')/100 : 1;
+const hornMult = () => has('acc', 'unicorn') ? 1 + itVal('acc', 'unicorn')/100 : 1;   // 유니콘 뿔: 파워업이 오래가요
 const catMult = () => has('acc', 'cat') ? itVal('acc', 'cat') : 1;
-const SHOES = { basic:['#ffffff', null], spring:['#ffe066', 'spring'], feather:['#bfe9ff', 'wing'], magnet:['#7a4a2a', 'magnet'] };
+const SHOES = { basic:['#ffffff', null], spring:['#ffe066', 'spring'], feather:['#bfe9ff', 'wing'], magnet:['#7a4a2a', 'magnet'], luck:['#7cd957', 'luck'] };
 function drawAcc(g, kind){
   g.strokeStyle = OUT; g.lineWidth = 2.5;
   if (kind === 'star'){
@@ -1024,6 +1029,10 @@ function drawAcc(g, kind){
       g.beginPath(); g.ellipse(x, 62, 10, 22, d*0.25, 0, 7); g.fill(); g.stroke();
       g.fillStyle = '#c08e60'; [[x - 3*d, 50], [x, 64], [x + 2*d, 77]].forEach(([cx, cy]) => { g.beginPath(); g.arc(cx, cy, 5, 0, 7); g.fill(); });
     });
+  } else if (kind === 'unicorn'){
+    g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(68, 48); g.lineTo(80, 15); g.lineTo(92, 48); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#ff8fc0'; g.lineWidth = 3; g.beginPath(); g.moveTo(73, 41); g.lineTo(88, 36); g.moveTo(76, 32); g.lineTo(84, 28); g.stroke();
+    [[49, 52, '#ff8fb1'], [61, 47, '#ffe066'], [99, 47, '#8fe3a8'], [111, 52, '#9fb8ff']].forEach(([x, y, c]) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); });
   } else if (kind === 'helmet'){
     g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(36, 46); g.arc(80, 50, 45, Math.PI*1.04, -0.04*Math.PI); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = '#ffb000'; g.fillRect(30, 43, 100, 7); g.strokeRect(30, 43, 100, 7);
@@ -1083,6 +1092,7 @@ function drawChar(g, pose, ph){
     g.fillStyle = SHOE_C; g.strokeStyle = OUT; g.lineWidth = 3; g.beginPath(); g.ellipse(x+2, y+2, 11, 6.5, 0, 0, 7); g.fill(); g.stroke();
     g.fillStyle = SHOE_X === 'magnet' ? '#ffd23f' : BLUE; g.fillRect(x-7, y+3, 16, 3);
     if (SHOE_X === 'magnet'){ g.fillStyle = '#e0213b'; g.fillRect(x - 1, y - 3, 6, 4); }
+    if (SHOE_X === 'luck'){ g.fillStyle = '#1b7d48'; [[-3, -3], [3, -3], [-3, 3], [3, 3]].forEach(([a, b]) => { g.beginPath(); g.arc(x + 2 + a, y - 1 + b, 3, 0, 7); g.fill(); }); }
   };
 
   // 뒷머리 (턱선 단발)
@@ -1196,7 +1206,9 @@ const RIDES = {
   hover: { name:'호버보드',     spd:0.16, price:450,  top:36, fl:0.18 },
   cloud: { name:'무지개 구름',  spd:0.25, price:800,  top:26, fl:0.2 },
   rocket:{ name:'로켓 보드',    spd:0.35, price:1200, top:34, fl:0.25 },
+  dragon:{ name:'초코 용',      spd:0.42, price:1800, top:34, fl:0.35 },
   ufo:   { name:'UFO',          spd:0.5,  price:2500, top:36, fl:0.4 },
+  ship:  { name:'우주선',       spd:0.6,  price:3500, top:30, fl:0.45 },
 };
 if (!RIDES[COS.ride]) COS.ride = 'none';
 if (!COS.owned.includes('ride:none')) COS.owned.push('ride:none');
@@ -1232,6 +1244,35 @@ function drawRide(g, k){
     g.fillStyle = bd; g.beginPath(); g.ellipse(100, 48, 94, 17, 0, 0, 7); g.fill(); g.stroke();
     g.fillStyle = '#7fe3ff'; g.beginPath(); g.ellipse(100, 39, 54, 8, 0, 0, 7); g.fill(); g.stroke();
     ['#ff5a6e', '#ffd23f', '#7cd957', '#ff8fc0', '#7cd957', '#ffd23f', '#ff5a6e'].forEach((c, i) => { const a = (i - 3)/3.6; g.fillStyle = c; g.beginPath(); g.arc(100 + Math.sin(a)*98, 48 + Math.cos(a)*9, 5, 0, 7); g.fill(); g.lineWidth = 2; g.stroke(); });
+  } else if (k === 'ship'){   // 뒤에서 본 우주선: 양 날개 + 파란 불꽃 엔진 두 개
+    [[64], [136]].forEach(([x]) => {
+      [['#4f8bff', 15, 89], ['#7fe3ff', 10, 82], ['#ffffff', 5, 74]].forEach(([c, w, y]) => { g.fillStyle = c; g.beginPath(); g.moveTo(x - w, 60); g.quadraticCurveTo(x - w*0.7, y - 8, x, y); g.quadraticCurveTo(x + w*0.7, y - 8, x + w, 60); g.closePath(); g.fill(); });
+    });
+    [-1, 1].forEach(d => {
+      g.save(); g.translate(100, 0); g.scale(d, 1);
+      g.fillStyle = '#ff5a6e'; g.beginPath(); g.moveTo(30, 38); g.lineTo(94, 56); g.lineTo(96, 68); g.lineTo(30, 60); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(74, 51); g.lineTo(85, 54); g.lineTo(86, 66.5); g.lineTo(74, 65); g.closePath(); g.fill();
+      g.fillStyle = '#ff5a6e'; g.beginPath(); g.moveTo(88, 60); g.lineTo(90, 36); g.lineTo(97, 34); g.lineTo(97, 69); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#5b6070'; rr(g, 22, 51, 28, 13, 4); g.fill(); g.stroke();
+      g.restore();
+    });
+    const sb = g.createLinearGradient(0, 28, 0, 66); sb.addColorStop(0, '#ffffff'); sb.addColorStop(1, '#a9b8e6');
+    g.fillStyle = sb; rr(g, 46, 30, 108, 32, 15); g.fill(); g.stroke();
+    g.fillStyle = '#3f6fe0'; g.fillRect(50, 48, 100, 5);
+    [76, 100, 124].forEach(x => { g.fillStyle = '#7fe3ff'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, 41, 5, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x - 1.5, 39.5, 1.6, 0, 7); g.fill(); });
+  } else if (k === 'dragon'){   // 초코 용: 날개를 펴고 웃는 아기 용 (직접 만든 캐릭터)
+    [-1, 1].forEach(d => {
+      g.save(); g.translate(100, 0); g.scale(d, 1);
+      g.fillStyle = '#ffb347'; g.beginPath(); g.moveTo(34, 52); g.quadraticCurveTo(56, 14, 95, 20); g.quadraticCurveTo(84, 32, 90, 44); g.quadraticCurveTo(74, 40, 72, 56); g.quadraticCurveTo(56, 50, 36, 66); g.closePath(); g.fill(); g.stroke();
+      g.strokeStyle = '#c9742a'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(40, 52); g.quadraticCurveTo(60, 28, 84, 25); g.moveTo(42, 56); g.quadraticCurveTo(58, 40, 72, 40); g.stroke();
+      g.strokeStyle = OUT; g.lineWidth = 4; g.fillStyle = '#6b3a1f'; g.beginPath(); g.ellipse(22, 80, 9, 6, 0, 0, 7); g.fill(); g.stroke();
+      g.restore();
+    });
+    g.fillStyle = '#8a4a24'; g.beginPath(); g.ellipse(100, 57, 48, 25, 0, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = '#ffe2b8'; g.beginPath(); g.ellipse(100, 68, 28, 12, 0, 0, 7); g.fill();
+    [-1, 1].forEach(d => { const x = 100 + d*17; g.fillStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(x, 52, 7, 8, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = OUT; g.beginPath(); g.arc(x - d*1.5, 53, 3.8, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, 51, 1.4, 0, 7); g.fill();
+      g.fillStyle = '#ff9ab8'; g.beginPath(); g.ellipse(100 + d*31, 62, 5, 3, 0, 0, 7); g.fill(); g.fillStyle = OUT; g.beginPath(); g.arc(100 + d*4, 64, 1.6, 0, 7); g.fill(); });
+    g.lineWidth = 2.5; g.beginPath(); g.arc(100, 66, 8, 0.25, Math.PI - 0.25); g.stroke();
   } else if (k === 'rocket'){
     [[62], [138]].forEach(([x]) => {
       g.fillStyle = '#ff7a3d'; g.beginPath(); g.moveTo(x - 14, 54); g.lineTo(x, 89); g.lineTo(x + 14, 54); g.closePath(); g.fill();
@@ -1260,6 +1301,8 @@ function placeRide(baseY){
   rideSprite.material.rotation = P.tilt*0.15;
   if (COS.ride === 'rocket' && state === 'play' && Math.random() < 0.3) burst(P.x + (Math.random() < 0.5 ? -0.4 : 0.4), baseY + bob, 0.2, [0xffd23f, 0xff7a3d], 1);
   if (COS.ride === 'ufo' && state === 'play' && Math.random() < 0.3) fxSpark(P.x + (Math.random() - 0.5)*1.1, baseY + bob*0.5, 0.2, [0x8cffbe, 0x7fe3ff, 0xc9a2ff], 1, 0.8, 0.6, 0.5, true);
+  if (COS.ride === 'ship' && state === 'play' && Math.random() < 0.4) fxSpark(P.x + (Math.random() < 0.5 ? -0.5 : 0.5), baseY + bob*0.6, 0.25, [0x7fe3ff, 0x4f8bff, 0xffffff], 1, 0.9, 0.5, 0.5, true);
+  if (COS.ride === 'dragon' && state === 'play' && Math.random() < 0.2) fxSpark(P.x + (Math.random() - 0.5)*1.2, baseY + bob*0.6, 0.2, [0xffb347, 0xffd23f, 0x8a4a24], 1, 0.8, 0.5, 0.45, true);
   return bob + (90 - r.top)/90*RIDE_H - 0.04;
 }
 
@@ -2003,6 +2046,7 @@ function onChoc(o, gold){
   if (gold){ golds++; magnet = magnetDur(); SFX.gold(); burst(o.position.x, o.position.y, 0, [0xffd23f, 0xfff1b0, 0xffffff], 18); fxSpark(o.position.x, o.position.y, 0.2, [0xffd23f, 0xffe7a0, 0xffb347], 10, 5, 0.6); fxRing(o.position.x, o.position.y, 0.3, 0xb8860b, 1.2); if (dblT > 0) bonus += 50; }
   else { chocs++; SFX.choc(); burst(o.position.x, o.position.y, 0, [0x6b3a1f, 0xd7263d, 0xffd23f], 6); fxSpark(o.position.x, o.position.y, 0.2, [0xffd23f, 0xff8fb1, 0xffb347], 4, 3.5, 0.4); fxRing(o.position.x, o.position.y, 0.3, 0x8a5a20, 0.8); if (dblT > 0) bonus += 10; }
   RUN.chocs += gold ? 5 : 1; ultAdd(gold ? 5 : 1);
+  if (!gold && has('shoe', 'luck') && Math.random()*100 < itVal('shoe', 'luck')){ chocs++; RUN.chocs++; ultAdd(1); fxSpark(o.position.x, o.position.y + 0.3, 0.2, [0x7cd957, 0xffffff], 5, 3, 0.5); popup('🍀 행운! 초콜릿 +1', '#7cd957'); }
   combo = comboT > 0 ? combo + 1 : 1; comboT = 1.6;
   if (combo > RUN.maxCombo) RUN.maxCombo = combo;
   if (combo % 10 === 0){ const v = addBonus(combo*5); popup(`콤보 ×${combo}! +${v}`, '#ffd23f', true); tone(660, 1320, 0.18, 'square', 0.05); }
@@ -2058,7 +2102,7 @@ function spawnPower(lane, z){
 function usePower(k){
   RUN.power++; buzz(40); tintFlash(POWERS[k].col); SFX.gold();
   popup(`${POWERS[k].icon} ${POWERS[k].name}!`, POWERS[k].col, true);
-  const d = POWERS[k].dur();
+  const d = POWERS[k].dur()*hornMult();
   if (k === 'shield') shieldT = d;
   if (k === 'rocket'){ rocketT = d; rocketChocT = 0.4; P.slide = 0; slideQ = false; jumpBuf = 0; boostKick = 1; shake = Math.max(shake, 0.3); setTimeout(() => popup('슈우웅~ 초고속!', '#ff7a3d', true), 250); }
   if (k === 'double') dblT = d;
@@ -2311,11 +2355,11 @@ try { wallet = +localStorage.getItem('tr_wallet') || 0; } catch(e){}
 const saveWallet = () => { try { localStorage.setItem('tr_wallet', wallet); } catch(e){} };
 const saveCos = () => { try { localStorage.setItem('tr_cos', JSON.stringify(COS)); localStorage.setItem('tr_up', JSON.stringify(UP)); } catch(e){} };
 const SHOP = {
-  jersey:[ ['blue','파란 유니폼',0], ['red','빨간 유니폼',150], ['pink','분홍 유니폼',200], ['green','초록 유니폼',200], ['purple','보라 유니폼',250], ['mint','민트 유니폼',250], ['choco','초코 유니폼',300], ['gold','황금 유니폼',400] ],
-  acc:[ ['ribbon','빨간 리본',0], ['star','별 머리핀',150], ['cat','고양이 귀',250], ['flower','꽃 화관',300], ['puppy','강아지 귀',350], ['crown','왕관',400], ['helmet','안전모',450], ['clock','시계탑 왕관',-1] ],
-  dog:[ ['bandana','포도 반다나',0], ['glasses','멋쟁이 선글라스',200], ['hat','생일 고깔모자',250], ['cape','슈퍼 망토',300], ['wings','천사 날개',500] ],
+  jersey:[ ['blue','파란 유니폼',0], ['red','빨간 유니폼',150], ['pink','분홍 유니폼',200], ['green','초록 유니폼',200], ['purple','보라 유니폼',250], ['mint','민트 유니폼',250], ['choco','초코 유니폼',300], ['gold','황금 유니폼',400], ['galaxy','은하수 유니폼',500] ],
+  acc:[ ['ribbon','빨간 리본',0], ['star','별 머리핀',150], ['cat','고양이 귀',250], ['flower','꽃 화관',300], ['puppy','강아지 귀',350], ['crown','왕관',400], ['helmet','안전모',450], ['unicorn','유니콘 뿔',700], ['clock','시계탑 왕관',-1] ],
+  dog:[ ['bandana','포도 반다나',0], ['glasses','멋쟁이 선글라스',200], ['hat','생일 고깔모자',250], ['cape','슈퍼 망토',300], ['wings','천사 날개',500], ['astro','우주 헬멧',800] ],
   weapon:[ ['none','무기 없음',0] ].concat(Object.keys(WEAPONS).map(k => [k, WEAPONS[k].name, WEAPONS[k].price])),
-  shoe:[ ['basic','기본 운동화',0], ['spring','스프링 신발',250], ['feather','깃털 신발',400], ['magnet','초코 자석 신발',600] ],
+  shoe:[ ['basic','기본 운동화',0], ['spring','스프링 신발',250], ['feather','깃털 신발',400], ['magnet','초코 자석 신발',600], ['luck','행운 신발',900] ],
   ride:Object.keys(RIDES).map(k => [k, RIDES[k].name, RIDES[k].price]),
   up:[ ['magnet','자석 시간 +2초'], ['shield','방패 시간 +5초'], ['rocket','로켓 시간 +1.5초'], ['podo','포도 깨물기 +1번'], ['quiz','부활 문제 시간 +2초 (부활할수록 줄어요)'] ],
 };
@@ -2715,6 +2759,12 @@ function drawPoodle(g, pose){
     g.beginPath(); g.moveTo(100, 82); g.lineTo(100, 86); g.moveTo(92, 85); g.quadraticCurveTo(96, 90, 100, 86); g.quadraticCurveTo(104, 90, 108, 85); g.stroke();
     g.fillStyle = '#ff7a95'; g.beginPath(); g.ellipse(101, 92, 4.5, 5.5, 0, 0, 7); g.fill();
   }
+  if (OUT === 'astro'){   // 우주 헬멧: 투명한 유리 + 안테나
+    g.strokeStyle = '#8f9bbd'; g.lineWidth = 4; g.beginPath(); g.moveTo(134, 28); g.lineTo(144, 10); g.stroke(); g.fillStyle = '#ff5a6e'; g.beginPath(); g.arc(145, 8, 6, 0, 7); g.fill();
+    g.fillStyle = 'rgba(160,220,255,.22)'; g.strokeStyle = '#e8eefc'; g.lineWidth = 6; g.beginPath(); g.arc(100, 64, 54, 0, 7); g.fill(); g.stroke(); g.strokeStyle = '#8f9bbd'; g.lineWidth = 2; g.beginPath(); g.arc(100, 64, 57.5, 0, 7); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 6; g.beginPath(); g.arc(100, 64, 43, Math.PI*1.1, Math.PI*1.35); g.stroke();
+    g.fillStyle = '#e8eefc'; g.strokeStyle = '#8f9bbd'; g.lineWidth = 3; rr(g, 64, 108, 72, 12, 6); g.fill(); g.stroke();
+  }
 }
 const PODO_F = {}, PODO_G = {};
 ['run0', 'run1', 'bite'].forEach(p => { const [c, g] = canvas(200, 170); drawPoodle(g, p); PODO_F[p] = new THREE.CanvasTexture(c); PODO_G[p] = g; });
@@ -2881,7 +2931,7 @@ function podoUpdate(dt, move, playing){
     pose = 'bite';
     dog.x = bx + 1.5 + Math.sin(dog.t*40)*0.12; dog.z = bz + 0.8; dog.y = BOSS_H*0.22 + Math.sin(dog.t*30)*0.08;
     const bites = 2 + UP.podo + (has('acc', 'puppy') ? itVal('acc', 'puppy') : 0);
-    if (dog.hits < bites && dog.t > 0.12 + dog.hits*0.3){ dog.hits++; bark(); if (mode === 'boss') bossHit(); shake = 0.25; }
+    if (dog.hits < bites && dog.t > 0.12 + dog.hits*0.3){ dog.hits++; bark(); if (has('dog', 'astro') && mode === 'boss'){ const n = itVal('dog', 'astro'); chocs += n; RUN.chocs += n; ultAdd(n); popup(`포도 덥석! 초콜릿 +${n}`, '#ffd23f'); } if (mode === 'boss') bossHit(); shake = 0.25; }
     if ((dog.hits >= bites && dog.t > 0.12 + bites*0.3 + 0.2) || (mode !== 'boss' && dog.hits > 0 && dog.t > 0.4)){ dog.st = 'back'; dog.t = 0; dog.sx = dog.x; dog.sz = dog.z; }
   } else if (dog.st === 'back'){
     const k = Math.min(1, dog.t/0.8);
@@ -2968,8 +3018,14 @@ function drawWeapon(g, id){
     box(24, 84, 80, 20, '#7fb2ff'); dot(38, 106, 11, '#ffd23f'); dot(90, 106, 11, '#ffd23f'); dot(64, 50, 38, '#e2a45f'); dot(64, 48, 32, '#ff8fc0', false); dot(64, 50, 12, '#fff8ec');
     ['#ffd23f', '#7fe3ff', '#fff', '#7cd957', '#ffd23f', '#7fe3ff', '#fff'].forEach((c, i) => { const a = i*0.9; g.fillStyle = c; g.fillRect(61 + Math.cos(a)*22, 46 + Math.sin(a)*22, 6, 6); });
   }
+  else if (id === 'star'){
+    g.translate(64, 64); g.rotate(0.45); box(-6, -6, 12, 66, '#b388ff'); g.fillStyle = '#fff'; g.fillRect(-4, 14, 8, 6); g.fillRect(-4, 34, 8, 6);
+    [-1, 1].forEach(d => { g.fillStyle = '#ff8fc0'; g.beginPath(); g.moveTo(0, 0); g.lineTo(d*24, -4); g.lineTo(d*20, 16); g.closePath(); g.fill(); g.stroke(); });
+    g.fillStyle = '#ffd23f'; starPath(g, 0, -26, 34, 16); g.fill(); g.stroke(); g.fillStyle = '#fff6c2'; starPath(g, 0, -26, 17, 8); g.fill();
+  }
   g.restore();
 }
+function starPath(g, x, y, R, q){ g.beginPath(); for (let k = 0; k < 10; k++){ const a = -Math.PI/2 + k*Math.PI/5, d = k % 2 ? q : R; g.lineTo(x + Math.cos(a)*d, y + Math.sin(a)*d); } g.closePath(); }
 // 강화한 무기 뒤의 빛: 단계가 오를수록 진해지고 색이 바뀌어요
 const WP_GLOW = ['', '127,227,255', '124,217,87', '201,162,255', '255,143,61', '255,210,63'];
 function drawGlow(g, lv){
@@ -2985,6 +3041,7 @@ const shellTex = {}, getShellTex = id => shellTex[id] || (shellTex[id] = (() => 
   const dot = (r, col) => { g.fillStyle = col; g.beginPath(); g.arc(32, 32, r, 0, 7); g.fill(); g.stroke(); };
   if (id === 'hammer') { g.scale(0.5, 0.5); drawWeapon(g, 'hammer'); }
   else if (id === 'donut'){ dot(28, '#e2a45f'); g.fillStyle = '#ff8fc0'; g.beginPath(); g.arc(32, 32, 23, 0, 7); g.fill(); dot(9, '#fff8ec'); }
+  else if (id === 'star'){ g.fillStyle = '#ffd23f'; starPath(g, 32, 33, 28, 13); g.fill(); g.stroke(); g.fillStyle = '#fff6c2'; starPath(g, 32, 33, 13, 6); g.fill(); }
   else if (id === 'firework'){ dot(16, '#ffd23f'); g.fillStyle = '#fff'; g.beginPath(); g.arc(32, 32, 8, 0, 7); g.fill(); }
   else { dot(id === 'bazooka' ? 27 : 18, '#6b3a1f'); g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(25, 24, 6, 0, 7); g.fill(); }
   return new THREE.CanvasTexture(c);
@@ -3037,7 +3094,7 @@ function arsenalUpdate(dt, playing){
       const k = Math.min(1, o.t/o.dur), bx = boss.position.x, bz = boss.position.z + 1, top = o.id === 'hammer' ? 9 : o.id === 'bazooka' ? 1 : 3;
       o.s.visible = true; o.s.position.set(o.x + (bx - o.x)*k + Math.sin(k*Math.PI)*o.side, o.y + (BOSS_H*0.5 - o.y)*k + Math.sin(k*Math.PI)*top, bz*k);
       o.s.scale.setScalar(WEAPONS[o.id].size*(1 + o.lv*0.07)*(1 + k*1.6)); o.s.material.rotation -= dt*(o.id === 'bazooka' ? 2 : 9);
-      if (o.id !== 'hammer') fxSpark(o.s.position.x, o.s.position.y, o.s.position.z, o.lv >= WP_MAX ? 0xffe066 : o.id === 'donut' ? 0xff8fc0 : 0xffb347, o.lv >= 3 ? 2 : 1, 0.6, 0.6, 0.35, true);
+      if (o.id !== 'hammer') fxSpark(o.s.position.x, o.s.position.y, o.s.position.z, o.lv >= WP_MAX ? 0xffe066 : o.id === 'donut' ? 0xff8fc0 : o.id === 'star' ? 0xfff1a0 : 0xffb347, o.lv >= 3 ? 2 : 1, 0.6, 0.6, 0.35, true);
       if (k >= 1){ const q = o.s.position; scene.remove(o.s); o.s.material.dispose(); shells.splice(i, 1); weaponHit(o.dmg, q.x, q.y, q.z, o.id); if (mode !== 'boss') break; }
     }
     if (laser){
