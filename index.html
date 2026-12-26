@@ -284,6 +284,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
     <div class="hero"><img id="heroImg" alt="주인공 세은 캐릭터"><div><b>주인공 · 세은</b><span>초콜릿을 세상에서 제일 좋아하는 시간 마을의 꼬마 달리기 선수</span></div></div>
     <div class="diffBox"><div class="diffRow" id="diffRow" role="group" aria-label="난이도 고르기"></div><div id="diffInfo" aria-live="polite"></div></div>
     <div class="row bossGo" hidden><button class="ghost" data-pal="0">👾 먹깨비로 순간이동</button><button class="ghost" data-pal="1">🐷 저팔계로 순간이동</button></div>
+    <div class="row" id="itemResetRow" hidden><button class="ghost" id="itemReset">🧹 아이템 모두 초기화 (테스트용)</button></div>
     <div class="row">
       <button id="startBtn">달리기 시작</button>
       <button id="cpBtn" class="cpBtn" hidden>🌋 화산부터 달리기</button>
@@ -3786,8 +3787,21 @@ function enableTest(){
     localStorage.setItem('tr_owner', '1');
     if (localStorage.getItem('tr_test_up_reset') !== TEST_UP_RESET){ UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0, w:{}, i:{} }; saveCos(); localStorage.setItem('tr_test_up_reset', TEST_UP_RESET); }
   } catch(e){}
-  $('startOv').querySelector('.bossGo').hidden = false; showCp(); refreshWallet();
+  $('startOv').querySelector('.bossGo').hidden = $('itemResetRow').hidden = false; showCp(); refreshWallet();
 }
+// 산 아이템 · 착용 · 강화를 모두 처음으로 (초콜릿 · 기록 · 체크포인트는 그대로)
+function resetItems(){
+  COS = { jersey:'blue', acc:'ribbon', ride:'none', shoe:'basic', dog:'bandana', weapon:'none', owned:['weapon:none', 'jersey:blue', 'acc:ribbon', 'ride:none', 'shoe:basic', 'dog:bandana'] }; UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0, w:{}, i:{} };
+  saveCos(); setRide(); setWeapon(); rebuildPodo(); rebuildFrames();
+}
+const RESET_TXT = $('itemReset').textContent; let resetAsk = 0;
+$('itemReset').addEventListener('click', () => {   // 실수로 누르지 않게 두 번 눌러야 초기화
+  if (!testOn || state !== 'ready') return;
+  clearTimeout(resetAsk);
+  if ($('itemReset').textContent === RESET_TXT){ $('itemReset').textContent = '⚠️ 한 번 더 누르면 모두 초기화돼요'; resetAsk = setTimeout(() => $('itemReset').textContent = RESET_TXT, 4000); return; }
+  resetItems(); wallet = 999999; saveWallet(); refreshWallet(); audioOn(); SFX.gold(); $('itemReset').textContent = '✅ 초기화했어요!'; resetAsk = setTimeout(() => $('itemReset').textContent = RESET_TXT, 2000);
+});
+$('itemReset').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
 // 예전에 테스트 기능이 켜졌던 다른 사람의 기기: 테스트로 얻은 것을 한 번 되돌려요 (이전 값은 tr_guest_bak에 보관)
 function cleanGuest(){
   try {
@@ -3798,8 +3812,7 @@ function cleanGuest(){
     localStorage.setItem('tr_guest_bak', JSON.stringify(bak)); localStorage.setItem('tr_space_mig', '1');
   } catch(e){ return; }
   wallet = 0; best = 0; cpGot = {}; partyDone = xmasDone = dailyAsked = ''; daily = { n:0, day:'' };
-  COS = { jersey:'blue', acc:'ribbon', ride:'none', shoe:'basic', dog:'bandana', weapon:'none', owned:['weapon:none', 'jersey:blue', 'acc:ribbon', 'ride:none', 'shoe:basic', 'dog:bandana'] }; UP = { magnet:0, shield:0, rocket:0, podo:0, quiz:0, w:{}, i:{} };
-  saveWallet(); saveCos(); setRide(); setWeapon(); rebuildPodo(); rebuildFrames(); $('best').textContent = '최고 0'; showOnly('startOv'); showCp(); refreshWallet();
+  saveWallet(); resetItems(); $('best').textContent = '최고 0'; showOnly('startOv'); showCp(); refreshWallet();
 }
 if (TEST_HOST) (async () => {
   let owner = false, known = false;
