@@ -816,6 +816,20 @@ const flowMat = new THREE.ShaderMaterial({
   fragmentShader:`uniform sampler2D tN; uniform float uT; varying vec2 vUv;
     void main(){ float n = texture2D(tN, vUv*vec2(0.22, 0.9) + vec2(0.0, uT*0.05)).r*0.6 + texture2D(tN, vUv*vec2(0.5, 1.8) + vec2(0.3, uT*0.09)).g*0.4;
       gl_FragColor = vec4(mix(vec3(0.90, 0.24, 0.06), vec3(1.0, 0.80, 0.32), smoothstep(0.34, 0.68, n)), 1.0); }`, fog:false });
+// 분화구에서 산 아래까지 이어지는 용암 줄기: 구불구불하고, 아래로 갈수록 넓어져요 [도는 각도, 너비, 모양 씨앗]
+const STREAMS = [[-0.5, 15, 0.13], [0.04, 19, 0.47], [0.56, 14, 0.81]].map(([a, w, seed]) => ({ a, w, m:new THREE.ShaderMaterial({
+  uniforms:{ tN:uNz, uT:uTime, uS:{ value:seed } },
+  vertexShader:'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader:`uniform sampler2D tN; uniform float uT; uniform float uS; varying vec2 vUv;
+    void main(){
+      float dn = 1.0 - vUv.y;   // 0 꼭대기 ~ 1 산 아래
+      float x = vUv.x - 0.5 - (texture2D(tN, vec2(uS, dn*0.55)).r - 0.5)*0.55*smoothstep(0.0, 0.3, dn);
+      float w = mix(0.12, 0.27, dn) + (texture2D(tN, vec2(uS + 0.3, dn*1.6 - uT*0.01)).g - 0.5)*0.12;
+      float e = abs(x)/w; if (e > 1.25) discard;
+      float n = texture2D(tN, vec2(x*0.7 + uS, vUv.y*1.5 + uT*0.045)).r*0.6 + texture2D(tN, vec2(x*1.6 + uS, vUv.y*3.2 + uT*0.08)).g*0.4;
+      vec3 col = mix(vec3(0.90, 0.22, 0.05), vec3(1.0, 0.82, 0.34), smoothstep(0.32, 0.66, n + 0.12*(1.0 - e)));
+      gl_FragColor = vec4(mix(col, vec3(0.62, 0.10, 0.05), smoothstep(0.75, 1.05, e)), 1.0 - smoothstep(0.98, 1.25, e));
+    }`, transparent:true, depthWrite:false, fog:false }) }));
 const curbMat = new THREE.MeshLambertMaterial({ color:0x8a6a48 });
 [-3.7, 3.7].forEach(x => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.28, 240), curbMat); m.position.set(x, 0.14, -80); m.receiveShadow = true; scene.add(m); });
 
@@ -960,7 +974,7 @@ function ridgeData(o){
 const rgb01 = c => [(c >> 16 & 255)/255, (c >> 8 & 255)/255, (c & 255)/255];
 const RIDGES = {   // 뒤쪽 산맥부터. dip: [x 위치, 너비, 낮추는 정도] - 화산이 가려지지 않게
   stone:[{ z:-218, h:50, lo:0x5f7a52, hi:0x8a8478, snow:0xf6fbff, haze:0.36, dip:[-52, 38, 0.6] }, { z:-190, h:19, lo:0x5f9a45, hi:0x86b25a, haze:0.2 }],
-  volcano:[{ z:-200, h:34, lo:0x4a2c38, hi:0x6d454c, haze:0.24, dip:[0, 78, 0.72] }],
+  volcano:[{ z:-200, h:34, lo:0x4a2c38, hi:0x6d454c, haze:0.24, dip:[0, 100, 1] }],
 };
 function addRidges(t){
   (RIDGES[t.key] || []).forEach(q => {
@@ -987,7 +1001,7 @@ function buildBackdrop(t){
     const cone = new THREE.Group(); cone.position.set(0, 0, -262); backdrop.add(cone); const rad = y => 14 + (62 - y);
     const v = new THREE.Mesh(new THREE.CylinderGeometry(14, 80, 66, 24), fogless(tint(0x5a3036, 0.12))); v.position.y = 29; cone.add(v);
     const top2 = new THREE.Mesh(new THREE.CylinderGeometry(14.4, 18.4, 4, 24), flowMat); top2.position.y = 60.2; cone.add(top2);
-    [[-0.45, 34, 4], [0.05, 58, 5], [0.5, 44, 3.5]].forEach(([a, len, w]) => { const q = new THREE.Group(), y = 60 - len*0.354, b = new THREE.Mesh(new THREE.BoxGeometry(w, len, 0.6), flowMat); q.rotation.y = a; b.position.set(0, y, rad(y)); b.rotation.x = -Math.PI/4; q.add(b); cone.add(q); });
+    STREAMS.forEach(({ a, w, m }) => { const q = new THREE.Group(), len = 64*Math.SQRT2, y = 28, b = new THREE.Mesh(new THREE.PlaneGeometry(w, len), m); q.rotation.y = a; b.position.set(0, y + 0.7, rad(y) + 0.7); b.rotation.x = -Math.PI/4; q.add(b); cone.add(q); });   // 높이 60 → -4(산 아래)
     for (let i = 0; i < 5; i++){ const p = new THREE.Mesh(new THREE.SphereGeometry(7 + i*1.6, 12, 8), new THREE.MeshBasicMaterial({ color:tint(0x6a4450, 0.2), fog:false, transparent:true, opacity:0.55 })); p.position.set(i*5 - 3, 66 + i*6, -8); cone.add(p); }
   }
   if (t.key === 'stone'){
