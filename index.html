@@ -560,15 +560,25 @@ const FX_SHADER = {
       float v = smoothstep(0.95, 0.3, r);
       col.rgb *= mix(1.0, v, uVig);
       col.rgb += vec3(1.0, 0.45, 0.1) * uWarm * smoothstep(0.35, 0.9, r) * 0.35;
-      gl_FragColor = vec4(clamp(col.rgb, 0.0, 1.0), 1.0);
+      col.rgb = max(col.rgb, 0.0); vec3 hi = max(col.rgb - 0.86, 0.0);   // 0.86보다 밝은 빛은 부드럽게 눌러서 하얗게 뭉개지지 않게 (톤 매핑)
+      gl_FragColor = vec4(min(col.rgb, vec3(0.86)) + 0.14*(1.0 - exp(-hi/0.14*0.75)), 1.0);
     }`
 };
+// 1보다 밝은 빛까지 담는 화면(HDR)을 이 기기가 그릴 수 있는지 직접 시험해요. 안 되면 예전 방식 그대로
+const HDR_OK = (() => { try {
+  if (renderer.capabilities.isWebGL2 !== true) return false;
+  const gl = document.createElement('canvas').getContext('webgl2'); if (!gl || !(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))) return false;
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, 4, 4, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  const d = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, d); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, 4, 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer()); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d);
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return ok;
+} catch(e){ return false; } })();
 let composer = null, bloomPass = null, fxPass = null; const fxV = new THREE.Vector3();
 function buildComposer(){
   if (composer || !(THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass && THREE.ShaderPass)) return;
   try {
     const w = Math.max(1, wrap.clientWidth), h = Math.max(1, wrap.clientHeight);
-    composer = new THREE.EffectComposer(renderer);
+    composer = HDR_OK ? new THREE.EffectComposer(renderer, new THREE.WebGLRenderTarget(w, h, { minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, format:THREE.RGBAFormat, type:THREE.HalfFloatType })) : new THREE.EffectComposer(renderer);
     composer.addPass(new THREE.RenderPass(scene, camera));
     bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(w, h), 0.4, 0.55, 0.93);
     composer.addPass(bloomPass);
@@ -623,19 +633,22 @@ const nzTex = (() => {
 })();
 const uTime = { value:0 }, uNz = { value:nzTex };   // 노이즈를 쓰는 재질들이 함께 쓰는 값
 
-/* 하늘: 그라데이션 + 노이즈 (구름 · 화산 연기 · 우주 성운) */
+/* 하늘: 그라데이션 + 노이즈 (구름 · 화산 연기 · 우주 성운) + 1보다 훨씬 밝은 해(HDR) */
+const SUN_AT = new THREE.Vector3(58, 66, -240);
 const skyMat = new THREE.ShaderMaterial({
-  uniforms:{ top:{ value:new THREE.Color() }, bot:{ value:new THREE.Color() }, tN:uNz, uT:uTime, uNeb:{ value:0 }, uCl:{ value:0 }, uClC:{ value:new THREE.Color(0xffffff) } },
+  uniforms:{ top:{ value:new THREE.Color() }, bot:{ value:new THREE.Color() }, tN:uNz, uT:uTime, uNeb:{ value:0 }, uCl:{ value:0 }, uClC:{ value:new THREE.Color(0xffffff) }, uSunD:{ value:SUN_AT.clone().normalize() }, uSunC:{ value:new THREE.Vector3(0, 0, 0) } },
   vertexShader:'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader:`uniform vec3 top; uniform vec3 bot; uniform vec3 uClC; uniform sampler2D tN; uniform float uT; uniform float uNeb; uniform float uCl; varying vec3 vP;
+  fragmentShader:`uniform vec3 top; uniform vec3 bot; uniform vec3 uClC; uniform sampler2D tN; uniform float uT; uniform float uNeb; uniform float uCl; uniform vec3 uSunD; uniform vec3 uSunC; varying vec3 vP;
     void main(){
       float h = clamp(vP.y*1.6+0.08,0.0,1.0); vec3 col = mix(bot, top, pow(h,0.8));
+      float sd = max(dot(normalize(vP), uSunD), 0.0);
+      col += uSunC*(7.0*smoothstep(0.99915, 0.99955, sd) + 0.75*pow(sd, 420.0) + 0.16*pow(sd, 22.0));
       if (uCl > 0.0){
         vec2 p = vP.xz/(max(vP.y, 0.0) + 0.22)*0.16 + vec2(uT*0.0022, 0.0);
         float n = texture2D(tN, p).r*0.66 + texture2D(tN, p*2.7 + vec2(uT*0.004, 0.3)).g*0.34;
         float lit = texture2D(tN, p + vec2(0.012, 0.02)).r*0.66 + texture2D(tN, p*2.7 + vec2(uT*0.004 + 0.03, 0.35)).g*0.34;
         float c = smoothstep(0.46, 0.68, n)*smoothstep(0.03, 0.22, vP.y)*uCl;
-        col = mix(col, uClC*clamp(0.93 + (n - lit)*2.2, 0.86, 1.08), c);
+        col = mix(col, uClC*clamp(0.93 + (n - lit)*2.2, 0.86, 1.08) + uSunC*(0.55*pow(sd, 60.0) + 0.22*pow(sd, 10.0)*(1.0 - c)), c*0.94);   // 해 가까운 구름은 가장자리가 빛나요
       }
       if (uNeb > 0.0){
         vec2 q = vP.xy/(0.35 + abs(vP.z));
@@ -647,11 +660,19 @@ const skyMat = new THREE.ShaderMaterial({
         vec3 neb = vec3(0.62, 0.14, 0.50)*a + vec3(0.07, 0.36, 0.62)*b + vec3(1.0, 0.72, 0.42)*a*a*f*0.30;
         col += neb*(0.35 + 0.55*f)*uNeb*smoothstep(-0.02, 0.16, vP.y);
       }
-      gl_FragColor = vec4(min(col, vec3(1.0)),1.0);
+      gl_FragColor = vec4(col, 1.0);
     }`,
   side:THREE.BackSide, depthWrite:false, fog:false });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 16), skyMat);
 scene.add(sky);
+// 하늘빛을 여섯 방향 사진으로 찍어 반짝이는 물건에 비춰요 (HDRI 환경맵). 시대가 바뀔 때만 다시 찍어요
+const envRT = new THREE.WebGLCubeRenderTarget(128, { minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, generateMipmaps:false, format:THREE.RGBAFormat, type:HDR_OK ? THREE.HalfFloatType : THREE.UnsignedByteType });
+const envCam = new THREE.CubeCamera(1, 1000, envRT), envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(sky.geometry, skyMat));
+const SUN_HDR = { stone:[1, 0.93, 0.76], castle:[1, 0.62, 0.34], future:[0.8, 0.9, 1], volcano:[0.8, 0.32, 0.12], space:[0.42, 0.5, 0.72] };   // 해의 색과 세기
+function skyLight(t){
+  const c = clubOn ? [0, 0, 0] : SUN_HDR[t.key]; skyMat.uniforms.uSunC.value.set(c[0], c[1], c[2]);
+  try { envCam.update(renderer, envScene); } catch(e){}
+}
 
 /* 별 (미래 도시) */
 const starGeo = new THREE.BufferGeometry();
@@ -992,8 +1013,8 @@ function chocTex(gold){
   g.fillStyle = gold ? '#fff1b0' : '#d7263d'; g.beginPath(); g.arc(100,32,6,0,7); g.fill();
   const t = new THREE.CanvasTexture(c); return t;
 }
-const chocMat = new THREE.MeshPhongMaterial({ map:chocTex(false), shininess:70, specular:0x886655 });
-const goldMat = new THREE.MeshPhongMaterial({ map:chocTex(true), shininess:100, specular:0xfff0b0, emissive:0x8a6000, emissiveIntensity:0.8 });
+const chocMat = new THREE.MeshPhongMaterial({ envMap:envRT.texture, reflectivity:0.16, map:chocTex(false), shininess:70, specular:0x886655 });
+const goldMat = new THREE.MeshPhongMaterial({ envMap:envRT.texture, reflectivity:0.3, map:chocTex(true), shininess:100, specular:0xfff0b0, emissive:0x8a6000, emissiveIntensity:0.8 });
 const chocGeo = new THREE.BoxGeometry(0.8, 0.16, 0.44);
 function buildChoc(gold){
   const g = new THREE.Group();
@@ -1634,7 +1655,7 @@ function applyTheme(era, announce){
     hemi.color.setHex(0xf6e4ff); hemi.groundColor.setHex(0x7a55b0); sun.color.setHex(0xffd0f2); sideMat.color.setHex(0x43207a); cloudMat.color.setHex(0x8a55bd);
   }
   if (xmasOn && !clubOn && t.key !== 'space'){ sideMat.color.setHex(t.key === 'volcano' ? 0xbfa9b4 : 0xeaf2fb); cloudMat.color.setHex(0xffffff); }   // 눈 덮인 길가
-  buildBackdrop(t); if (typeof fxTheme === 'function') fxTheme(t);
+  skyLight(t); buildBackdrop(t); if (typeof fxTheme === 'function') fxTheme(t);
   $('chap').textContent = `${era+1}장 · ${t.name}` + (isBossStage(era) ? ' · 보스' : '');
   if (announce){
     musicEra(era);
@@ -2706,7 +2727,7 @@ const sunTex = (() => {
   return new THREE.CanvasTexture(c);
 })();
 const sunRays = new THREE.Sprite(new THREE.SpriteMaterial({ map:sunTex, blending:ADD, transparent:true, depthWrite:false, fog:false, opacity:0.9 }));
-sunRays.scale.setScalar(80); sunRays.position.set(58, 66, -240); scene.add(sunRays);
+sunRays.scale.setScalar(80); sunRays.position.copy(SUN_AT); scene.add(sunRays);
 const sunHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map:dustTex, blending:ADD, transparent:true, depthWrite:false, fog:false, opacity:0.2 }));
 sunHalo.scale.setScalar(170); sunHalo.position.copy(sunRays.position); scene.add(sunHalo);
 
@@ -4199,11 +4220,43 @@ function update(dt){
   }
 }
 
+/* ================= 바닥 거울 (플래너 리플렉션) =================
+   바닥 아래에서 거꾸로 올려다보는 카메라로 한 번 더 그려서 매끈한 길에 비춰요. 미래 도시 · 우주에서, 그래픽이 '최고'일 때만 */
+const MIRROR = { future:0.5, space:0.5 };   // 비치는 정도
+const refRT = new THREE.WebGLRenderTarget(256, 256, { minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, format:THREE.RGBAFormat });
+const refCam = new THREE.PerspectiveCamera(62, 1, 0.1, 400), refDir = new THREE.Vector3();
+const mirrorMat = new THREE.ShaderMaterial({
+  uniforms:{ tR:{ value:refRT.texture }, tN:{ value:trackNrm.future }, uTM:{ value:new THREE.Matrix4() }, uEye:{ value:new THREE.Vector3() }, uK:{ value:0 }, uOffY:{ value:0 } },
+  vertexShader:'uniform mat4 uTM; varying vec4 vR; varying vec3 vW; varying vec2 vUv; varying float vD; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vR = uTM * w; vec4 m = viewMatrix * w; vD = -m.z; gl_Position = projectionMatrix * m; }',
+  fragmentShader:`uniform sampler2D tR; uniform sampler2D tN; uniform vec3 uEye; uniform float uK; uniform float uOffY; varying vec4 vR; varying vec3 vW; varying vec2 vUv; varying float vD;
+    void main(){
+      vec2 n = texture2D(tN, vec2(vUv.x, vUv.y*20.0 + uOffY)).xy*2.0 - 1.0;
+      vec2 q = vR.xy/vR.w*0.5 + 0.5 + n*0.022;   // 노멀 맵만큼 비친 모습이 살짝 일렁여요
+      float f = pow(1.0 - clamp(normalize(uEye - vW).y, 0.0, 1.0), 1.6);   // 멀리 비스듬히 볼수록 더 잘 비쳐요
+      gl_FragColor = vec4(min(texture2D(tR, clamp(q, 0.002, 0.998)).rgb, vec3(1.0)), uK*(0.35 + 0.65*f)*(1.0 - smoothstep(30.0, 100.0, vD)));
+    }`, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-2, fog:false });
+const mirror = new THREE.Mesh(new THREE.PlaneGeometry(7.05, 240), mirrorMat);
+mirror.rotation.x = -Math.PI/2; mirror.position.set(0, 0.012, -80); mirror.visible = false; mirror.renderOrder = -1; scene.add(mirror);
+let mirrorOk = true;
+function drawMirror(){
+  const key = themeOf(eraIdx).key, k = useFx() ? MIRROR[key] || 0 : 0; mirror.visible = false; if (!k) return;
+  const W = Math.max(64, wrap.clientWidth*0.6|0), H = Math.max(64, wrap.clientHeight*0.6|0); if (refRT.width !== W || refRT.height !== H) refRT.setSize(W, H);
+  camera.updateMatrixWorld(); camera.getWorldDirection(refDir); const c = camera.position;
+  refCam.position.set(c.x, -c.y, c.z); refCam.lookAt(c.x + refDir.x, -(c.y + refDir.y), c.z + refDir.z); refCam.projectionMatrix.copy(camera.projectionMatrix); refCam.updateMatrixWorld();
+  mirrorMat.uniforms.uTM.value.multiplyMatrices(refCam.projectionMatrix, refCam.matrixWorldInverse); mirrorMat.uniforms.uEye.value.copy(c);
+  mirrorMat.uniforms.uK.value = k; mirrorMat.uniforms.tN.value = trackNrm[key]; mirrorMat.uniforms.uOffY.value = trackTex[key].offset.y % 1;
+  const hide = [ground, sideGround, lavaGround, shadow, tag, amb].filter(o => o.visible), auto = renderer.shadowMap.autoUpdate;   // 바닥과 이름표는 빼고 비춰요
+  hide.forEach(o => o.visible = false); renderer.shadowMap.autoUpdate = false;
+  try { renderer.setRenderTarget(refRT); renderer.clear(); renderer.render(scene, refCam); mirror.visible = true; } catch(e){}
+  renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = auto; hide.forEach(o => o.visible = true);
+}
+
 let last = performance.now(); const perf = { t:0, n:0 };
 function loop(now){
   let dt = Math.min(0.25, (now - last)/1000); last = now;
   const fdt = dt;
   if (state !== 'pause'){ while (dt > 0){ const s = Math.min(dt, 1/60); update(s); dt -= s; } }
+  if (mirrorOk) try { drawMirror(); } catch(e){ mirrorOk = false; mirror.visible = false; }   // 거울이 안 되는 기기에서도 게임은 계속돼요
   if (useFx()){
     fxPass.uniforms.uBlur.value = Math.max(rk*0.85, boostKick);
     if (rk > 0.01 || boostKick > 0){ fxV.set(P.x, P.y + 0.9, 0).project(camera); fxPass.uniforms.uC.value.set(fxV.x*0.5 + 0.5, fxV.y*0.5 + 0.5); }
