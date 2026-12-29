@@ -540,22 +540,36 @@ let GFX = 'high', gfxUser = false;
 try { localStorage.removeItem('tr_gfx'); } catch(e){}   // 예전 버전의 그래픽 버튼 선택 기록 정리 (지금은 기기 성능에 따라 자동)
 const MAX_ANISO = renderer.capabilities.getMaxAnisotropy();
 const FX_SHADER = {
-  uniforms:{ tDiffuse:{ value:null }, uBlur:{ value:0 }, uC:{ value:new THREE.Vector2(0.5, 0.45) }, uVig:{ value:0.28 }, uWarm:{ value:0 } },
+  uniforms:{ tDiffuse:{ value:null }, uBlur:{ value:0 }, uC:{ value:new THREE.Vector2(0.5, 0.45) }, uVig:{ value:0.28 }, uWarm:{ value:0 },
+    uPan:{ value:new THREE.Vector2(0, 0) }, uSun:{ value:new THREE.Vector2(0.5, 0.9) }, uAsp:{ value:1 }, uRay:{ value:0 }, uThr:{ value:1.1 }, uRayC:{ value:new THREE.Vector3(1, 1, 1) },
+    uShad:{ value:new THREE.Vector3(1, 1, 1) }, uHigh:{ value:new THREE.Vector3(1, 1, 1) }, uSat:{ value:1.12 }, uCon:{ value:1.04 } },
   vertexShader:'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader:`uniform sampler2D tDiffuse; uniform float uBlur; uniform float uVig; uniform float uWarm; uniform vec2 uC; varying vec2 vUv;
+    uniform vec2 uPan; uniform vec2 uSun; uniform float uAsp; uniform float uRay; uniform float uThr; uniform vec3 uRayC; uniform vec3 uShad; uniform vec3 uHigh; uniform float uSat; uniform float uCon;
     void main(){
+      float jit = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));   // 층이 지지 않게 살짝 흩어요
       vec2 c = uC; vec2 d = vUv - c; vec2 dv = vUv - vec2(0.5, 0.45);
       vec2 ca = dv*(0.0018 + uBlur*0.012);
       vec4 col = vec4(texture2D(tDiffuse, vUv + ca).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - ca).b, 1.0);
-      if (uBlur > 0.001){
+      // 모션 블러: 달리는 방향(가운데에서 바깥)과 옆으로 움직이는 방향으로 번져요. 세은이 둘레는 또렷하게
+      float m = smoothstep(0.10, 0.50, length(d*vec2(1.0, 0.8)));
+      if ((uBlur > 0.004 || abs(uPan.x) > 0.0004) && m > 0.0){
         vec4 acc = col; float wsum = 1.0;
-        float m = smoothstep(0.06, 0.45, length(d*vec2(1.0, 0.8)));
-        for (int i = 1; i < 12; i++){ float t = float(i)/11.0; vec4 s = texture2D(tDiffuse, c + d*(1.0 - uBlur*0.09*t*m)); float w = 1.0 - t*0.6; acc += s*w; wsum += w; }
+        for (int i = 0; i < 9; i++){ float t = (float(i) + jit)/9.0; vec4 s = texture2D(tDiffuse, c + d*(1.0 - uBlur*0.09*t*m) + uPan*(t - 0.5)*m); float w = 1.0 - t*0.6; acc += s*w; wsum += w; }
         col = acc / wsum;
       }
+      // 볼류메트릭 라이트: 해에서 뻗어 나오는 빛줄기. 앞을 가린 것이 있으면 그만큼 그늘이 져요
+      vec2 asp = vec2(uAsp, 1.0); float sd = length((uSun - vUv)*asp);
+      if (uRay > 0.0 && sd < 1.0){
+        vec2 st = (uSun - vUv)/14.0; vec2 p = vUv + st*jit; float acc = 0.0;
+        for (int i = 0; i < 14; i++){ vec3 s = texture2D(tDiffuse, p).rgb; acc += clamp(max(s.r, max(s.g, s.b)) - uThr, 0.0, 1.0)*smoothstep(0.24, 0.05, length((uSun - p)*asp)); p += st; }
+        col.rgb += uRayC*acc/14.0*uRay*(0.25 + sd)*pow(1.0 - sd, 1.6);
+      }
+      // 컬러 그레이딩: 맵마다 어두운 곳과 밝은 곳의 색을 다르게
       float l = dot(col.rgb, vec3(0.299, 0.587, 0.114));
-      col.rgb = mix(vec3(l), col.rgb, 1.12);
-      col.rgb = (col.rgb - 0.5)*1.04 + 0.5;
+      col.rgb = mix(vec3(l), col.rgb, uSat);
+      col.rgb = (col.rgb - 0.5)*uCon + 0.5;
+      col.rgb *= mix(uShad, uHigh, smoothstep(0.05, 0.85, l));
       float r = length(dv*vec2(1.0, 1.2));
       float v = smoothstep(0.95, 0.3, r);
       col.rgb *= mix(1.0, v, uVig);
@@ -2760,14 +2774,57 @@ const amb = new THREE.Points(ambGeo, ambMat); scene.add(amb);
 const AMB_COL = { stone:[0xffe08a, 0xfff4c2, 1.0], castle:[0xffa8cf, 0xffe0ee, 0.6], future:[0x6ff6ff, 0xffffff, 1.6], volcano:[0xff7a2a, 0xffd27a, 1.8], space:[0xcdbbff, 0xffffff, 0.8] };
 const SUN_COL = { stone:0xfff0c8, castle:0xffb070, future:0xe8fbff, volcano:0xff8a4a, space:0xe8e0ff };
 let ambKind = 'stone';
+// 맵마다 다른 입자 (원시: 나뭇잎 · 중세: 등불 가루 · 미래: 빛 조각 · 화산: 불씨와 재 · 우주: 별가루)
+const PT_KIND = {   // c 색들 · up 위로 뜨는 빠르기 · sway 흔들림 · z 다가오는 빠르기
+  stone:{ c:[0x8fd14f, 0xd9e05a, 0xffb84a, 0xff8f5a], up:-0.8, sway:1.5, z:0.8 }, castle:{ c:[0xffd76a, 0xffb0d0, 0xfff2c0], up:0.5, sway:0.7, z:0.8 },
+  future:{ c:[0x55f0ff, 0xff7ad8, 0xffffff], up:2.2, sway:0.1, z:0.9 }, volcano:{ c:[0xff5a1f, 0xffc04a, 0xff8a2a, 0x4a3038], up:2.6, sway:1.6, z:0.8 }, space:{ c:[0xffffff, 0xb9a5ff, 0x8fe0ff, 0xffc4f0], up:0.05, sway:0.3, z:1.25 },
+};
+const PT_N = 150, ptGeo = new THREE.BufferGeometry(), ptPos = new Float32Array(PT_N*3), ptCol = new Float32Array(PT_N*3), ptPh = Array.from({ length:PT_N }, () => Math.random()*6.28);
+for (let i = 0; i < PT_N; i++){ ptPos[i*3] = rnd(-15, 15); ptPos[i*3+1] = rnd(0.2, 9); ptPos[i*3+2] = rnd(-60, 5); }
+ptGeo.setAttribute('position', new THREE.BufferAttribute(ptPos, 3)); ptGeo.setAttribute('color', new THREE.BufferAttribute(ptCol, 3));
+const pts = new THREE.Points(ptGeo, new THREE.PointsMaterial({ map:dustTex, size:0.24, vertexColors:true, transparent:true, depthWrite:false, opacity:0.95 })); pts.frustumCulled = false; scene.add(pts);
+function ptTheme(){ const c = PT_KIND[ambKind].c.map(rgb01); for (let i = 0; i < PT_N; i++) ptCol.set(c[i % c.length], i*3); ptGeo.attributes.color.needsUpdate = true; }
+function ptUpdate(dt, move){
+  const K = PT_KIND[ambKind], up = K.up;
+  for (let i = 0; i < PT_N; i++){
+    const j = i*3, v = 0.6 + (i % 7)*0.12; ptPh[i] += dt*(1.2 + v);
+    ptPos[j] += Math.sin(ptPh[i])*K.sway*dt; ptPos[j+1] += (up*v + Math.cos(ptPh[i]*1.3)*0.25*K.sway)*dt; ptPos[j+2] += move*K.z + dt*0.4;
+    if (ptPos[j+2] > 6 || ptPos[j+1] < 0.05 || ptPos[j+1] > 11){
+      const side = Math.random() < 0.7;   // 대부분 길 옆에서: 길 위의 장애물을 가리지 않게
+      ptPos[j] = side ? (Math.random() < 0.5 ? -1 : 1)*rnd(4.2, 15) : rnd(-4, 4); ptPos[j+1] = up < 0 ? rnd(4, 9) : rnd(0.1, up > 1 ? 1.5 : 8); ptPos[j+2] = rnd(-60, -14);
+    }
+  }
+  ptGeo.attributes.position.needsUpdate = true;
+}
+const themeSpark = (y, n, spd) => fxSpark(P.x, P.y + y, 0.3, PT_KIND[ambKind].c.slice(0, 3), n, spd, 0.32, 0.45);
+// 컬러 그레이딩 [어두운 곳, 밝은 곳, 선명함, 대비] · 빛줄기 세기
+const GRADE = {
+  stone:[[0.93, 0.98, 1.07], [1.06, 1.02, 0.93], 1.15, 1.06], castle:[[0.98, 0.90, 1.10], [1.09, 1.00, 0.87], 1.14, 1.06], future:[[0.90, 0.99, 1.10], [0.98, 1.01, 1.05], 1.10, 1.05],
+  volcano:[[1.04, 0.90, 0.98], [1.09, 1.00, 0.87], 1.13, 1.07], space:[[0.94, 0.92, 1.14], [1.05, 0.98, 1.08], 1.15, 1.07], club:[[1.03, 0.88, 1.12], [1.07, 0.96, 1.10], 1.16, 1.06],
+};
+const RAY = { stone:1.4, castle:1.9, future:1.1, volcano:1.9, space:1.6 };
+const CALM = matchMedia('(prefers-reduced-motion:reduce)').matches;   // 움직임을 줄이도록 설정한 기기에서는 모션 블러를 쓰지 않아요
+const gradeV = new THREE.Vector3(); let camX = 0, panX = 0;
+function lookUpdate(dt){
+  const U = fxPass.uniforms, key = themeOf(eraIdx).key, g = GRADE[clubOn ? 'club' : key], k = 1 - Math.exp(-dt*3);
+  [['uShad', 0], ['uHigh', 1]].forEach(([n, i]) => { const v = U[n].value; v.x += (g[i][0] - v.x)*k; v.y += (g[i][1] - v.y)*k; v.z += (g[i][2] - v.z)*k; });
+  U.uSat.value += (g[2] - U.uSat.value)*k; U.uCon.value += (g[3] - U.uCon.value)*k;
+  // 해의 화면 위치. 화면 밖이면 빛줄기를 서서히 꺼요
+  gradeV.copy(SUN_AT).project(camera); const x = gradeV.x*0.5 + 0.5, y = gradeV.y*0.5 + 0.5, out = Math.max(0, -x, x - 1, -y, y - 1);
+  U.uSun.value.set(x, y); U.uAsp.value = camera.aspect; U.uThr.value = HDR_OK ? 1.1 : 0.9; const c = SUN_HDR[key]; U.uRayC.value.set(c[0], c[1], c[2]);
+  U.uRay.value = clubOn || !(out < 0.06) ? 0 : RAY[key]*(1 - out/0.06)*(HDR_OK ? 1 : 3);
+  // 빨리 달릴수록, 옆으로 휙 움직일수록 살짝 번져요
+  const run = state === 'play' && !CALM, want = run && dt > 0 ? Math.max(-0.022, Math.min(0.022, (camera.position.x - camX)/dt*0.0032)) : 0; camX = camera.position.x; panX += (want - panX)*Math.min(1, dt*18);
+  U.uPan.value.set(panX, 0); return run ? Math.max(0, Math.min(1, (speed - 14)/24))*0.3 : 0;
+}
 function fxTheme(t){
-  ambKind = t.key; ambMat.color.setHex(AMB_COL[t.key][0]);
+  ambKind = t.key; ptTheme(); ambMat.color.setHex(AMB_COL[t.key][0]);
   sunRays.material.color.setHex(SUN_COL[t.key]); sunHalo.material.color.setHex(SUN_COL[t.key]);
   if (xmasOn) ambMat.color.setHex(0xffffff);
   sunRays.visible = sunHalo.visible = !t.stars && !clubOn;
   // 밝은 미래 도시는 빛 번짐을 약하게 (화면이 하얗게 뜨지 않게)
   if (bloomPass){ const B = { stone:[0.4, 0.93], castle:[0.45, 0.9], future:[0.18, 0.985], volcano:[0.35, 0.93], space:[0.3, 0.95] }[t.key]; bloomPass.strength = B[0]; bloomPass.threshold = B[1]; }
-  sunHalo.material.opacity = t.key === 'future' ? 0.08 : 0.2; sunRays.material.opacity = t.key === 'future' ? 0.5 : 0.9;
+  sunHalo.material.opacity = t.key === 'future' ? 0.08 : 0.2; sunRays.material.opacity = t.key === 'future' ? 0.35 : 0.6;
 }
 
 // 세은이 뒤의 은은한 빛 · 먹깨비 분노 오라
@@ -2805,6 +2862,7 @@ function fxUpdate(dt, move, playing){
     if (ambPos[j+2] > 7 || ambPos[j+1] < 0 || ambPos[j+1] > 10){ ambPos[j] = rnd(-16, 16); ambPos[j+1] = fall ? rnd(6, 9) : rnd(0.3, 4); ambPos[j+2] = rnd(-70, -40); }
   }
   ambGeo.attributes.position.needsUpdate = true;
+  ptUpdate(dt, move);
   ambMat.size = 0.3 + 0.08*Math.sin(time*3);
   // 햇살 천천히 회전
   sunRays.material.rotation += dt*0.05;
@@ -4068,7 +4126,7 @@ function update(dt){
   // 플레이어
   P.x += (CFG.lanes[P.lane] - P.x) * Math.min(1, CFG.laneLerp*dt);
   P.tilt *= Math.pow(0.002, dt);
-  if (P.y > 0 || P.vy > 0){ P.vy -= CFG.gravity*(has('shoe', 'feather') && P.vy < 0 && !slideQ ? 1 - itVal('shoe', 'feather')/100 : 1)*dt; P.y += P.vy*dt; if (P.y <= 0){ P.y = 0; P.vy = 0; if (playing){ for (let i = 0; i < 3; i++) dust(); if (jumpBuf > 0) doJump(); else if (slideQ) doSlide(); } } }
+  if (P.y > 0 || P.vy > 0){ P.vy -= CFG.gravity*(has('shoe', 'feather') && P.vy < 0 && !slideQ ? 1 - itVal('shoe', 'feather')/100 : 1)*dt; P.y += P.vy*dt; if (P.y <= 0){ P.y = 0; P.vy = 0; if (playing){ for (let i = 0; i < 3; i++) dust(); themeSpark(0.1, 7, 3.4); if (jumpBuf > 0) doJump(); else if (slideQ) doSlide(); } } }
   if (jumpBuf > 0) jumpBuf -= dt;
   if (P.slide > 0 && P.y <= 0.001) P.slide -= dt;
   if (playing) P.anim += dt*speed*0.5;
@@ -4245,7 +4303,7 @@ function drawMirror(){
   refCam.position.set(c.x, -c.y, c.z); refCam.lookAt(c.x + refDir.x, -(c.y + refDir.y), c.z + refDir.z); refCam.projectionMatrix.copy(camera.projectionMatrix); refCam.updateMatrixWorld();
   mirrorMat.uniforms.uTM.value.multiplyMatrices(refCam.projectionMatrix, refCam.matrixWorldInverse); mirrorMat.uniforms.uEye.value.copy(c);
   mirrorMat.uniforms.uK.value = k; mirrorMat.uniforms.tN.value = trackNrm[key]; mirrorMat.uniforms.uOffY.value = trackTex[key].offset.y % 1;
-  const hide = [ground, sideGround, lavaGround, shadow, tag, amb].filter(o => o.visible), auto = renderer.shadowMap.autoUpdate;   // 바닥과 이름표는 빼고 비춰요
+  const hide = [ground, sideGround, lavaGround, shadow, tag, amb, pts].filter(o => o.visible), auto = renderer.shadowMap.autoUpdate;   // 바닥과 이름표는 빼고 비춰요
   hide.forEach(o => o.visible = false); renderer.shadowMap.autoUpdate = false;
   try { renderer.setRenderTarget(refRT); renderer.clear(); renderer.render(scene, refCam); mirror.visible = true; } catch(e){}
   renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = auto; hide.forEach(o => o.visible = true);
@@ -4258,8 +4316,8 @@ function loop(now){
   if (state !== 'pause'){ while (dt > 0){ const s = Math.min(dt, 1/60); update(s); dt -= s; } }
   if (mirrorOk) try { drawMirror(); } catch(e){ mirrorOk = false; mirror.visible = false; }   // 거울이 안 되는 기기에서도 게임은 계속돼요
   if (useFx()){
-    fxPass.uniforms.uBlur.value = Math.max(rk*0.85, boostKick);
-    if (rk > 0.01 || boostKick > 0){ fxV.set(P.x, P.y + 0.9, 0).project(camera); fxPass.uniforms.uC.value.set(fxV.x*0.5 + 0.5, fxV.y*0.5 + 0.5); }
+    fxPass.uniforms.uBlur.value = Math.max(rk*0.85, boostKick, lookUpdate(fdt));
+    { fxV.set(P.x, P.y + 0.9, 0).project(camera); fxPass.uniforms.uC.value.set(fxV.x*0.5 + 0.5, fxV.y*0.5 + 0.5); }
     fxPass.uniforms.uWarm.value = Math.max(rk, boostKick);
     fxPass.uniforms.uVig.value = 0.28 + rk*0.3;
     composer.render();
