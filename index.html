@@ -682,7 +682,28 @@ function canvas(w, h){ const c = document.createElement('canvas'); c.width = w*T
 const rnd = (a, b) => a + Math.random() * (b - a);
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 
+/* 노멀 맵: 높낮이 그림을 '빛이 닿는 방향' 그림으로 바꿔요. 평평한 바닥도 햇빛을 받으면 울퉁불퉁해 보여요 */
+const NM_N = 512;
+function normalTex(H, N, k){   // H 높이(0~1, N×N, 사방으로 이어짐) · k 울퉁불퉁한 정도
+  const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), im = g.createImageData(N, N), D = im.data, m = N - 1;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++){
+    const l = (x - 1) & m, R = (x + 1) & m, u = (y - 1) & m, d = (y + 1) & m;
+    const dx = (H[y*N + R] - H[y*N + l])*2 + H[u*N + R] - H[u*N + l] + H[d*N + R] - H[d*N + l], dy = (H[d*N + x] - H[u*N + x])*2 + H[d*N + l] - H[u*N + l] + H[d*N + R] - H[u*N + R];
+    const nx = -dx*k, ny = dy*k, q = 127.5/Math.sqrt(nx*nx + ny*ny + 1), o = (y*N + x)*4;
+    D[o] = 127.5 + nx*q; D[o+1] = 127.5 + ny*q; D[o+2] = 127.5 + q; D[o+3] = 255;
+  }
+  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = MAX_ANISO; return t;
+}
+// 길의 높낮이: 차선을 그리기 직전 그림의 밝기(밝은 돌은 볼록, 어두운 틈은 오목) + 노이즈
+const NM_ROAD = { stone:[0.9, 0.35, 3.2, 10], castle:[1.2, 0.15, 3.2, 16], future:[1.0, 0.04, 2.6, 60], volcano:[0, 1.5, 2.4, 14], space:[0.35, 0.8, 2.6, 50] };   // [그림 밝기, 노이즈, 세기, 반짝임]
+let nmPic = null;
+function roadNormal(key){
+  const [a, b, k] = NM_ROAD[key], N = NM_N, D = nmPic, H = new Float32Array(N*N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++){ const o = (y*N + x)*4, u = x/N, v = y/N; H[y*N + x] = a*(D[o]*0.3 + D[o+1]*0.59 + D[o+2]*0.11)/255 + b*(nz(0, u*2, v*2)*0.6 + nz(1, u*6, v*6)*0.4); }
+  return normalTex(H, N, k);
+}
 function laneLines(g, color, glow){
+  { const c = document.createElement('canvas'); c.width = c.height = NM_N; const q = c.getContext('2d'); q.drawImage(g.canvas, 0, 0, NM_N, NM_N); nmPic = q.getImageData(0, 0, NM_N, NM_N).data; }
   g.save(); g.fillStyle = color;
   if (glow){ g.shadowColor = color; g.shadowBlur = 18; }
   [512*0.347, 512*0.653].forEach(x => { for (let y = 0; y < 512; y += 128) g.fillRect(x-4, y, 8, 72); });
@@ -698,7 +719,7 @@ const TRACK = {
     const t = document.createElement('canvas'); t.width = t.height = 512; const q = t.getContext('2d'), im = q.createImageData(512, 512), D = im.data;
     const H = (u, v) => nz(0, u*2, v*2)*0.6 + nz(1, u*6, v*6)*0.4;
     for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++){   // 노이즈 높낮이에 빛을 비춰 울퉁불퉁한 바위로
-      const u = x/512, v = y/512, n = H(u, v), li = Math.max(0.55, Math.min(1.5, 0.78 + n*0.5 + (n - H(u + 0.004, v + 0.004))*5)), cr = nz(2, u*2 + (n - 0.5)*0.05, v*2), k = Math.max(0, Math.min(1, (cr - 0.90)/0.04)), gl = Math.max(0, Math.min(1, (cr - 0.78)/0.14))*0.4, o = (y*512 + x)*4;
+      const u = x/512, v = y/512, n = H(u, v), li = Math.max(0.55, Math.min(1.5, 0.78 + n*0.5 + (n - H(u + 0.004, v + 0.004))*2)), cr = nz(2, u*2 + (n - 0.5)*0.05, v*2), k = Math.max(0, Math.min(1, (cr - 0.90)/0.04)), gl = Math.max(0, Math.min(1, (cr - 0.78)/0.14))*0.4, o = (y*512 + x)*4;
       D[o] = (84*li + 70*gl)*(1 - k) + 255*k; D[o+1] = (60*li + 14*gl)*(1 - k) + 140*k; D[o+2] = 62*li*(1 - k) + 45*k; D[o+3] = 255;
     }
     q.putImageData(im, 0, 0); g.drawImage(t, 0, 0, 512, 512);
@@ -726,12 +747,14 @@ const TRACK = {
     for (let i = 0; i < 30; i++){ g.fillStyle = 'rgba(80,110,190,.35)'; g.fillRect(rnd(0,512)|0, rnd(0,512)|0, 6, 6); }
     laneLines(g, '#18b8e8', true); return c; },
 };
-const trackTex = {};
-[...THEMES, VOLC, SPACE].forEach(t => { const tx = new THREE.CanvasTexture(TRACK[t.key]()); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(1, 20); tx.anisotropy = renderer.capabilities.getMaxAnisotropy(); trackTex[t.key] = tx; });
-const groundMat = new THREE.MeshLambertMaterial({ map:trackTex.stone });
+const trackTex = {}, trackNrm = {};
+[...THEMES, VOLC, SPACE].forEach(t => { const tx = new THREE.CanvasTexture(TRACK[t.key]()); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(1, 20); tx.anisotropy = renderer.capabilities.getMaxAnisotropy(); trackTex[t.key] = tx; trackNrm[t.key] = roadNormal(t.key); });
+nmPic = null;
+const groundMat = new THREE.MeshPhongMaterial({ map:trackTex.stone, normalMap:trackNrm.stone });   // 노멀 맵도 map과 함께 밀려요
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 240), groundMat);
 ground.rotation.x = -Math.PI/2; ground.position.z = -80; ground.receiveShadow = true; scene.add(ground);
-const sideMat = new THREE.MeshLambertMaterial({ color:0x6fae46 });
+const sideNrm = (() => { const H = new Float32Array(NZ_N*NZ_N); for (let i = 0; i < H.length; i++) H[i] = NZ[0][i]*0.6 + NZ[1][i]*0.4; const t = normalTex(H, NZ_N, 3.4); t.repeat.set(400/22, 260/22); return t; })();
+const sideMat = new THREE.MeshPhongMaterial({ color:0x6fae46, normalMap:sideNrm, specular:0x000000, shininess:1 });
 const sideGround = new THREE.Mesh(new THREE.PlaneGeometry(400, 260), sideMat);
 sideGround.rotation.x = -Math.PI/2; sideGround.position.set(0, -0.03, -90); sideGround.receiveShadow = true; scene.add(sideGround);
 // 화산 길가: 바위 틈으로 용암이 꿈틀꿈틀 흘러요 (달린 만큼 uOff로 함께 밀려요)
@@ -1594,7 +1617,9 @@ function applyTheme(era, announce){
   sun.color.setHex(t.sun); sun.intensity = t.sunI;
   sideMat.color.setHex(t.side);
   curbMat.color.setHex(t.curb); curbMat.emissive.setHex(t.curbE ? t.curb : 0); curbMat.emissiveIntensity = t.curbE;
-  groundMat.map = trackTex[t.key];
+  groundMat.map = trackTex[t.key]; groundMat.normalMap = trackNrm[t.key]; groundMat.shininess = NM_ROAD[t.key][3];
+  groundMat.specular.setHex({ future:0x445566, space:0x554c88, castle:0x2a2620 }[t.key] || 0x15110e);
+  { const q = { stone:1, castle:1, future:0.25, space:0.7 }[t.key] || 1; sideMat.normalScale.set(q, q); }
   groundMat.emissive.setHex(t.key === 'future' ? 0xffffff : 0x000000);
   groundMat.emissiveMap = t.key === 'future' ? trackTex.future : null; groundMat.emissiveIntensity = 0;
   groundMat.needsUpdate = true;
@@ -4063,7 +4088,7 @@ function update(dt){
   updateBoss(dt, playing); updateGateHud();
 
   // 바닥 · 구름 스크롤
-  ground.material.map.offset.y += move/12; lavaMat.uniforms.uOff.value = (lavaMat.uniforms.uOff.value + move/30) % 1; uTime.value = time % 3600;
+  ground.material.map.offset.y += move/12; sideNrm.offset.y = (sideNrm.offset.y + move/22) % 1; lavaMat.uniforms.uOff.value = (lavaMat.uniforms.uOff.value + move/30) % 1; uTime.value = time % 3600;
   for (const c of clouds){ c.position.z += move*0.04; if (c.position.z > -60) c.position.z -= 160; }
 
   // 오브젝트
