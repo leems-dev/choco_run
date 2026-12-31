@@ -87,6 +87,10 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 .snow i{position:absolute;top:-12px;border-radius:50%;background:#fff;opacity:.8;animation:snow linear infinite}
 @keyframes snow{to{transform:translate(30px,105vh)}}
 @media(prefers-reduced-motion:reduce){.snow i{animation:none;display:none}}
+/* 새해 */
+.newPill{font-size:15px;padding:5px 14px;border-radius:99px;background:#28337f;border:2px solid #ffd23f;color:#fff;font-variant-numeric:tabular-nums}
+#newOv,.newOn:not(.clubOn) #startOv{background:radial-gradient(circle at 50% 88%,rgba(255,214,120,.55),transparent 42%),linear-gradient(#1b2266,#6a3f8c 52%,#c9605a)}
+#newOv h1{word-break:keep-all}
 /* 일일보상 30일 달력 */
 .dailyBtn{background:#7cd957;color:#173a0c;box-shadow:0 5px 0 #3f8a24;position:relative}
 .dailyBtn.new::after{content:"";position:absolute;top:-3px;right:2px;width:16px;height:16px;border-radius:50%;background:#ff3b5c;border:3px solid #fff}
@@ -280,6 +284,7 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
     <h1><small>시간 도둑을 쫓아라</small>초코 타임 러너</h1>
     <div class="noticePill" id="noticePill" hidden></div>
     <div class="xmasPill" id="xmasPill" hidden>🎄 산타 썰매가 선물을 떨어뜨려요!</div>
+    <div class="newPill" id="newPill" hidden></div>
     <div class="partyPill" id="partyPill"></div>
     <div class="hero"><img id="heroImg" alt="주인공 세은 캐릭터"><div><b>주인공 · 세은</b><span>초콜릿을 세상에서 제일 좋아하는 시간 마을의 꼬마 달리기 선수</span></div></div>
     <div class="diffBox"><div class="diffRow" id="diffRow" role="group" aria-label="난이도 고르기"></div><div id="diffInfo" aria-live="polite"></div></div>
@@ -346,6 +351,14 @@ button:focus-visible,.file:focus-within{outline:3px solid #fff;outline-offset:3p
 
   <div id="notice" role="status" aria-live="polite"><b>📢 공지</b><span id="noticeT"></span></div>
 
+  <div class="ov" id="newOv" hidden>
+    <h1><small id="newYearT"></small>새해 복 많이 받으세요!</h1>
+    <img id="newImg" class="xmasImg" alt="복주머니를 물고 해돋이 하늘을 나는 까치">
+    <div class="gift" id="newGift"></div>
+    <p>달리다 보면 반가운 까치가 날아와요. 떨어지는 복주머니를 주워 보세요!</p>
+    <div class="walletTxt" id="newWallet"></div>
+    <button id="newClose">새해 복 많이 받아!</button>
+  </div>
   <div class="ov" id="xmasOv" hidden>
     <h1><small>산타 할아버지가 왔어요</small>메리 크리스마스!</h1>
     <img id="xmasImg" class="xmasImg" alt="선물을 가득 실은 썰매를 탄 산타 할아버지와 썰매를 끄는 순록 초롱이">
@@ -683,8 +696,9 @@ scene.add(sky);
 const envRT = new THREE.WebGLCubeRenderTarget(128, { minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, generateMipmaps:false, format:THREE.RGBAFormat, type:HDR_OK ? THREE.HalfFloatType : THREE.UnsignedByteType });
 const envCam = new THREE.CubeCamera(1, 1000, envRT), envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(sky.geometry, skyMat));
 const SUN_HDR = { stone:[1, 0.93, 0.76], castle:[1, 0.62, 0.34], future:[0.8, 0.9, 1], volcano:[0.8, 0.32, 0.12], space:[0.42, 0.5, 0.72] };   // 해의 색과 세기
+const dawnOn = t => newOn && !clubOn && t.key !== 'space' && t.key !== 'volcano';   // 새해 해돋이 하늘
 function skyLight(t){
-  const c = clubOn ? [0, 0, 0] : SUN_HDR[t.key]; skyMat.uniforms.uSunC.value.set(c[0], c[1], c[2]);
+  const c = clubOn ? [0, 0, 0] : dawnOn(t) ? [1, 0.6, 0.28] : SUN_HDR[t.key]; skyMat.uniforms.uSunC.value.set(c[0], c[1], c[2]);
   try { envCam.update(renderer, envScene); } catch(e){}
 }
 
@@ -1562,9 +1576,16 @@ const JINGLE = {
          77,null,77,null,77,null,77,null, 77,null,76,null,76,null,76,null, 76,null,74,null,74,null,76,null, 74,null,null,null,79,null,null,null],
   roots: [48,48,48,48, 41,48,50,43],
 };
+const AULD = {   // 올드 랭 사인: 저작권이 없는 옛 스코틀랜드 민요
+  lead: [72,null,null,72,72,null,76,null, 74,null,null,72,74,null,76,null, 72,null,null,72,76,null,79,null, 81,null,null,null,null,null,81,null,
+         79,null,null,76,76,null,72,null, 74,null,null,72,74,null,76,null, 72,null,null,69,69,null,67,null, 72,null,null,null,null,null,67,null],
+  roots: [48,43,48,41, 48,43,41,48],
+};
+let newOn = false;    // 새해 이벤트 분위기 (아래 '새해'에서 켜고 꺼요)
 let xmasOn = false;   // 크리스마스 이벤트 분위기 (아래 '크리스마스'에서 켜고 꺼요)
 let clubOn = false;   // 저녁 7시 클럽 파티 분위기 (아래 '클럽 파티'에서 켜고 꺼요)
 const STYLES = {
+  newyear:{ bpm:138, tr:0,  lead:'triangle', leadVol:0.13, bass:'triangle', bassVol:0.15, drum:'soft', song:AULD },
   xmas:   { bpm:186, tr:5,  lead:'triangle', leadVol:0.13, bass:'triangle', bassVol:0.13, drum:'bells', song:JINGLE },
   club:   { bpm:128, tr:-3, lead:'sawtooth', leadVol:0.05, bass:'sawtooth', bassVol:0.1, drum:'club', filter:2600 },
   stone:  { bpm:126, tr:0,  lead:'triangle', leadVol:0.12, bass:'triangle', bassVol:0.17, drum:'tom' },
@@ -1642,7 +1663,7 @@ function musicStop(){
   if (musicTimer){ clearInterval(musicTimer); musicTimer = null; }
   if (musicGain){ const t = ac.currentTime; musicGain.gain.cancelScheduledValues(t); musicGain.gain.setValueAtTime(musicGain.gain.value, t); musicGain.gain.linearRampToValueAtTime(0.0001, t + 0.25); }
 }
-function musicEra(era){ mStyle = clubOn ? STYLES.club : xmasOn ? STYLES.xmas : STYLES[themeOf(era).key]; }
+function musicEra(era){ mStyle = clubOn ? STYLES.club : xmasOn ? STYLES.xmas : newOn ? STYLES.newyear : STYLES[themeOf(era).key]; }
 
 /* ================= 상태 ================= */
 const $ = id => document.getElementById(id);
@@ -1681,6 +1702,10 @@ function applyTheme(era, announce){
   if (clubOn){   // 클럽: 보랏빛 밤하늘 · 분홍 조명
     skyMat.uniforms.top.value.setHex(0x140632); skyMat.uniforms.bot.value.setHex(0x7a35b0); scene.fog.color.setHex(0x7a35b0);
     hemi.color.setHex(0xf6e4ff); hemi.groundColor.setHex(0x7a55b0); sun.color.setHex(0xffd0f2); sideMat.color.setHex(0x43207a); cloudMat.color.setHex(0x8a55bd);
+  }
+  if (dawnOn(t)){   // 새해 첫 해돋이: 남보라 하늘에 주황빛 지평선
+    skyMat.uniforms.top.value.setHex(0x343a92); skyMat.uniforms.bot.value.setHex(0xffa877); scene.fog.color.setHex(0xffa877); skyMat.uniforms.uClC.value.setHex(0xffc9b8);
+    hemi.color.setHex(0xfff0e4); hemi.groundColor.setHex(0xb08a90); sun.color.setHex(0xffd9b0); cloudMat.color.setHex(0xffd8cc);
   }
   if (xmasOn && !clubOn && t.key !== 'space'){ sideMat.color.setHex(t.key === 'volcano' ? 0xbfa9b4 : 0xeaf2fb); cloudMat.color.setHex(0xffffff); }   // 눈 덮인 길가
   skyLight(t); buildBackdrop(t); if (typeof fxTheme === 'function') fxTheme(t);
@@ -1750,9 +1775,19 @@ const XDECO = [
     const n = mesh(new THREE.ConeGeometry(0.07, 0.4, 6), mat(0xff8a2a, 0.3), 0, 2.38, 0.5, false); n.rotation.x = Math.PI/2; g.add(n); g.add(mesh(G.cyl(0.42, 0.42, 0.14, 12), mat(0xd7263d, 0.2), 0, 2.08, 0, false)); return g; },
   () => { const g = new THREE.Group(); for (let i = 0; i < 6; i++) g.add(mesh(G.cyl(0.16, 0.16, 0.4, 8), mat(i % 2 ? 0xffffff : 0xe0213b, 0.2), 0, 0.2 + i*0.4)); const h = mesh(new THREE.TorusGeometry(0.42, 0.16, 8, 14, Math.PI), mat(0xe0213b, 0.2), 0.42, 2.4); g.add(h); return g; },
 ];
+const NDECO = [   // 새해: 청사초롱 · 솟대 · 큰 복주머니
+  () => { const g = new THREE.Group(); g.add(mesh(G.cyl(0.08, 0.1, 3.2, 6), mat(0x7a4a2a), 0, 1.6)); const a = mesh(G.cyl(0.05, 0.05, 1.1, 6), mat(0x7a4a2a), 0.45, 3.1); a.rotation.z = Math.PI/2; g.add(a);
+    g.add(mesh(G.cyl(0.34, 0.34, 0.5, 12), mat(0xe0213b, 0.55), 0.9, 2.55)); g.add(mesh(G.cyl(0.34, 0.34, 0.42, 12), mat(0x2f6fd6, 0.55), 0.9, 2.09)); [2.84, 1.84].forEach(y => g.add(mesh(G.cyl(0.22, 0.22, 0.1, 10), mat(0xffd23f, 0.5), 0.9, y, 0, false))); return g; },
+  () => { const g = new THREE.Group(); [[0, 3.6], [0.7, 2.8]].forEach(([x, h]) => { g.add(mesh(G.cyl(0.07, 0.11, h, 6), mat(0x8a5a34), x, h/2)); const b = mesh(new THREE.SphereGeometry(0.26, 9, 7), mat(0xa8703f), x, h + 0.12); b.scale.set(1.7, 0.8, 0.8); g.add(b); g.add(mesh(new THREE.SphereGeometry(0.15, 8, 6), mat(0xa8703f), x + 0.42, h + 0.4)); const k = mesh(new THREE.ConeGeometry(0.06, 0.24, 6), mat(0xffb84a, 0.3), x + 0.62, h + 0.4, 0, false); k.rotation.z = -Math.PI/2; g.add(k); }); return g; },
+  () => { const g = new THREE.Group(), b = mesh(new THREE.SphereGeometry(0.85, 14, 10), mat(0xe0213b, 0.25), 0, 0.75); b.scale.set(1.1, 0.9, 0.8); g.add(b); g.add(mesh(G.cyl(0.62, 0.36, 0.5, 12), mat(0xc4122d, 0.2), 0, 1.65)); g.add(mesh(new THREE.TorusGeometry(0.4, 0.08, 6, 16), mat(0xffd23f, 0.5), 0, 1.42, 0, false)); g.children[2].rotation.x = Math.PI/2; g.add(mesh(new THREE.SphereGeometry(0.26, 10, 8), mat(0xffd23f, 0.6), 0, 0.8, 0.6, false)); return g; },
+];
 function spawnDeco(z){
   const tk = themeOf(eraAtSpawn()).key, list = DECO[tk];
   [-1, 1].forEach(s => {
+    if (newOn && !xmasOn && Math.random() < 0.45){
+      const i = Math.random()*NDECO.length|0, d = take('new_d' + i, () => { const g = NDECO[i](); g.userData.kind = 'deco'; return g; });
+      d.position.set(s*rnd(5.5, 12), 0, z + rnd(-2, 2)); d.rotation.y = 0; d.scale.setScalar(rnd(0.85, 1.25)); return;
+    }
     if (xmasOn && Math.random() < 0.45){   // 크리스마스 트리 · 눈사람 · 지팡이 사탕
       const i = Math.random()*XDECO.length|0, d = take('xmas_d' + i, () => { const g = XDECO[i](); g.userData.kind = 'deco'; return g; });
       d.position.set(s*rnd(5.5, 12), 0, z + rnd(-2, 2)); d.rotation.y = 0; d.scale.setScalar(rnd(0.85, 1.25)); return;
@@ -2820,12 +2855,12 @@ const RAY = { stone:1.4, castle:1.9, future:1.1, volcano:1.9, space:1.6 };
 const CALM = matchMedia('(prefers-reduced-motion:reduce)').matches;   // 움직임을 줄이도록 설정한 기기에서는 모션 블러를 쓰지 않아요
 const gradeV = new THREE.Vector3(); let camX = 0, panX = 0;
 function lookUpdate(dt){
-  const U = fxPass.uniforms, key = themeOf(eraIdx).key, g = GRADE[clubOn ? 'club' : key], k = 1 - Math.exp(-dt*3);
+  const U = fxPass.uniforms, key = themeOf(eraIdx).key, g = GRADE[clubOn ? 'club' : dawnOn({ key }) ? 'castle' : key], k = 1 - Math.exp(-dt*3);
   [['uShad', 0], ['uHigh', 1]].forEach(([n, i]) => { const v = U[n].value; v.x += (g[i][0] - v.x)*k; v.y += (g[i][1] - v.y)*k; v.z += (g[i][2] - v.z)*k; });
   U.uSat.value += (g[2] - U.uSat.value)*k; U.uCon.value += (g[3] - U.uCon.value)*k;
   // 해의 화면 위치. 화면 밖이면 빛줄기를 서서히 꺼요
   gradeV.copy(SUN_AT).project(camera); const x = gradeV.x*0.5 + 0.5, y = gradeV.y*0.5 + 0.5, out = Math.max(0, -x, x - 1, -y, y - 1);
-  U.uSun.value.set(x, y); U.uAsp.value = camera.aspect; U.uThr.value = HDR_OK ? 1.1 : 0.9; const c = SUN_HDR[key]; U.uRayC.value.set(c[0], c[1], c[2]);
+  U.uSun.value.set(x, y); U.uAsp.value = camera.aspect; U.uThr.value = HDR_OK ? 1.1 : 0.9; const c = dawnOn({ key }) ? [1, 0.6, 0.28] : SUN_HDR[key]; U.uRayC.value.set(c[0], c[1], c[2]);
   U.uRay.value = clubOn || !(out < 0.06) ? 0 : RAY[key]*(1 - out/0.06)*(HDR_OK ? 1 : 3);
   // 빨리 달릴수록, 옆으로 휙 움직일수록 살짝 번져요
   const run = state === 'play' && !CALM, want = run && dt > 0 ? Math.max(-0.022, Math.min(0.022, (camera.position.x - camX)/dt*0.0032)) : 0; camX = camera.position.x; panX += (want - panX)*Math.min(1, dt*18);
@@ -3353,7 +3388,7 @@ setWeapon();
 
 /* ================= 게임 흐름 ================= */
 function reset(cp){
-  carT = 0; carGo = false; carSprite.visible = false; deerUpdate(false); santaT = 6; santaOn = false; santa.visible = false;
+  carT = 0; carGo = false; carSprite.visible = false; deerUpdate(false); santaT = 6; santaOn = false; santa.visible = false; birdT = 6; birdOn = false; bird.visible = false;
   clubChocs = clubSeen = 0; isPal = false; palAt = Math.random()*PAL_PICK|0;  volc = cp >= 1; space = cp === 2; cpBase = [0, CP_SCORE, SPACE_SCORE][cp] || 0; carFly = false;
   for (let i = active.length - 1; i >= 0; i--) release(i);
   for (const p of parts){ scene.remove(p); (p.userData.t === 'd' ? dustPool : partPool).push(p); } parts.length = 0; fxClear(); resetPodo(); resetArsenal();
@@ -3368,7 +3403,7 @@ function reset(cp){
   applyTheme(0, false);
   for (let z = 0; z > CFG.spawnZ; z -= 7) spawnDeco(z);
 }
-function showOnly(id){ ['startOv','storyOv','overOv','pauseOv','quizOv','rankOv','shopOv','misOv','carOv','partyOv','dailyOv','xmasOv'].forEach(k => $(k).hidden = k !== id); }
+function showOnly(id){ ['startOv','storyOv','overOv','pauseOv','quizOv','rankOv','shopOv','misOv','carOv','partyOv','dailyOv','xmasOv','newOv'].forEach(k => $(k).hidden = k !== id); }
 
 /* 체크포인트: 세은이와 포도가 초코 자동차를 타고 화산으로 달려가요
    carT 남은 주행 시간(초). 주행 중에는 rocketT를 함께 채워 빠르고 부딪히지 않지만, 하늘이 아니라 길 위를 달려요 */
@@ -3719,7 +3754,7 @@ addEventListener('keydown', e => {
   if (m && state === 'play'){ e.preventDefault(); if (!e.repeat) act(m); }
   if (state === 'play' && !e.repeat){ if (e.code === 'KeyE') useUlt(); else if (e.code === 'KeyF') useWeapon(); }
   if (state === 'quiz'){ if (/^[0-9]$/.test(e.key)) quizKey(e.key); else if (e.key === 'Backspace') quizKey('del'); else if (e.key === 'Enter') quizKey('ok'); e.preventDefault(); return; }
-  if (e.key === 'Enter' && (state === 'ready' || state === 'over') && $('storyOv').hidden && $('carOv').hidden && $('partyOv').hidden && $('dailyOv').hidden && $('xmasOv').hidden) state === 'over' ? restart() : start();
+  if (e.key === 'Enter' && (state === 'ready' || state === 'over') && $('storyOv').hidden && $('carOv').hidden && $('partyOv').hidden && $('dailyOv').hidden && $('xmasOv').hidden && $('newOv').hidden) state === 'over' ? restart() : start();
   if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') setPause(state === 'play');
 });
 // 스와이프
@@ -3932,11 +3967,11 @@ function buildGift(){
   const b = new THREE.Sprite(new THREE.SpriteMaterial({ map:giftTex[Math.random()*3|0], transparent:true })); b.scale.set(1.25, 1.25, 1); g.add(b); g.userData.kind = 'gift'; return g;
 }
 function gotGift(o){
-  wallet += XMAS.box; RUN.gift += XMAS.box; saveWallet(); SFX.gold(); buzz(25); burst(o.position.x, o.position.y, 0, [0xff4d5e, 0x7cd957, 0xffd23f, 0xffffff], 16); popup(`🎁 상점 초콜릿 +${XMAS.box}!`, '#ffe08a');
+  wallet += XMAS.box; RUN.gift += XMAS.box; saveWallet(); SFX.gold(); buzz(25); burst(o.position.x, o.position.y, 0, [0xff4d5e, 0x7cd957, 0xffd23f, 0xffffff], 16); popup(`${newOn ? '🧧 복주머니! 상점' : '🎁 상점'} 초콜릿 +${XMAS.box}!`, '#ffe08a');
 }
-function dropGift(lane){   // 장애물과 겹치지 않는 자리에만
+function dropGift(lane, bag){   // 장애물과 겹치지 않는 자리에만
   const z = [-26, -32, -38, -44].find(z => !laneBlocked(lane, z, ['obs', 'gate', 'power', 'gift'])); if (z === undefined || portalZ !== null && portalZ > -60) return;
-  const o = take('gift', buildGift); o.position.set(CFG.lanes[lane], 8, z); Object.assign(o.userData, { by:0.95, vy:0, falling:true });
+  const o = bag ? take('bag', buildBag) : take('gift', buildGift); o.position.set(CFG.lanes[lane], 8, z); Object.assign(o.userData, { by:0.95, vy:0, falling:true });
 }
 function xmasUpdate(dt, playing){
   if (playing && xmasOn && !santaOn && mode === 'run' && carT <= 0 && (santaT -= dt) <= 0){ santaOn = true; santaX = -24; santaDrop = 0; sayOn(seeunSay, '산타 할아버지다!'); popup('🎅 호호호! 메리 크리스마스!', '#ffe08a', true); [0, 0.18, 0.36, 0.54].forEach(d => tone(1568, 1568, 0.09, 'sine', 0.06, d)); }
@@ -3960,6 +3995,71 @@ function xmasTick(){
 $('snow').append(...Array.from({ length:26 }, (_, i) => { const e = document.createElement('i'), q = 4 + i*7 % 6; e.style.cssText = `left:${i*37 % 100}%;width:${q}px;height:${q}px;animation-duration:${7 + i*5 % 7}s;animation-delay:-${i*13 % 11}s`; return e; }));
 $('xmasClose').addEventListener('click', () => { audioOn(); SFX.win(); showOnly('startOv'); refreshWallet(); });
 setInterval(xmasTick, 1000);
+
+/* ================= 새해 (매년 1월 1일 ~ 7일, 한국 시간) =================
+   해돋이 하늘 · 불꽃놀이 · 청사초롱. 까치가 복주머니를 떨어뜨리고, 해마다 한 번 그해 숫자만큼 초콜릿을 받아요 (2027년 → 2,027개).
+   12월 31일 밤 10시부터는 새해까지 남은 시간을 세요 */
+const NEWYEAR = { from:'01-01', to:'01-07', box:20, every:[18, 26], count:7200 };
+let birdT = 6, birdOn = false, birdX = 0, birdDrop = 0, newDone = '', fwT = 1, countLast = -1;
+function bagPath(g, x, y, k, c){   // 복주머니
+  g.save(); g.translate(x, y); g.scale(k, k); g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = OUT; g.fillStyle = c;
+  g.beginPath(); g.moveTo(-14, -20); g.bezierCurveTo(-52, 4, -46, 46, 0, 46); g.bezierCurveTo(46, 46, 52, 4, 14, -20); g.closePath(); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(-15, -20); g.lineTo(-27, -42); g.lineTo(-11, -36); g.lineTo(0, -45); g.lineTo(11, -36); g.lineTo(27, -42); g.lineTo(15, -20); g.closePath(); g.fill(); g.stroke();
+  g.strokeStyle = '#ffd23f'; g.lineWidth = 7; g.beginPath(); g.moveTo(-17, -19); g.lineTo(17, -19); g.stroke(); g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(0, 14, 17, 0, 7); g.fill();
+  g.fillStyle = '#a3122a'; g.font = "24px Jua, sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('복', 0, 15); g.restore();
+}
+function drawBird(g){   // 440×200, 오른쪽으로 나는 까치
+  g.lineJoin = g.lineCap = 'round'; g.strokeStyle = OUT; g.lineWidth = 5;
+  g.fillStyle = '#1f2a55'; g.beginPath(); g.moveTo(170, 96); g.quadraticCurveTo(90, 84, 22, 104); g.lineTo(34, 116); g.lineTo(20, 126); g.quadraticCurveTo(100, 128, 176, 118); g.closePath(); g.fill(); g.stroke();   // 긴 꼬리
+  g.fillStyle = '#232a3d'; g.beginPath(); g.moveTo(205, 92); g.quadraticCurveTo(170, 20, 112, 10); g.quadraticCurveTo(120, 34, 132, 46); g.quadraticCurveTo(136, 72, 160, 98); g.closePath(); g.fill(); g.stroke();   // 뒤쪽 날개
+  g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(228, 112, 72, 34, -0.08, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = '#232a3d'; g.beginPath(); g.ellipse(278, 84, 38, 33, 0, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.ellipse(262, 104, 28, 20, 0.5, 0, 7); g.fill();
+  g.beginPath(); g.moveTo(254, 98); g.quadraticCurveTo(236, 22, 176, 4); g.quadraticCurveTo(180, 26, 190, 38); g.quadraticCurveTo(178, 60, 196, 104); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#3f7be0'; g.beginPath(); g.moveTo(240, 90); g.quadraticCurveTo(226, 46, 194, 24); g.quadraticCurveTo(200, 62, 212, 96); g.closePath(); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(290, 78, 9, 0, 7); g.fill(); g.fillStyle = OUT; g.beginPath(); g.arc(293, 78, 5, 0, 7); g.fill(); g.fillStyle = '#ff8fb1'; g.beginPath(); g.ellipse(280, 95, 7, 4, 0, 0, 7); g.fill();
+  g.fillStyle = '#ffb347'; g.beginPath(); g.moveTo(312, 76); g.lineTo(346, 90); g.lineTo(310, 98); g.closePath(); g.fill(); g.stroke();
+  g.strokeStyle = '#ffd23f'; g.lineWidth = 4; g.beginPath(); g.moveTo(336, 92); g.lineTo(344, 108); g.stroke(); bagPath(g, 346, 142, 0.85, '#e0213b');
+}
+const birdTex = (() => { const [c, g] = canvas(440, 200); drawBird(g); return new THREE.CanvasTexture(c); })();
+const bird = new THREE.Sprite(new THREE.SpriteMaterial({ map:birdTex, transparent:true, fog:false, depthWrite:false })); bird.scale.set(10, 4.55, 1); bird.visible = false; scene.add(bird);
+const bagTex = ['#e0213b', '#2f6fd6', '#8a3fc4'].map(c => { const [q, g] = canvas(128, 128); bagPath(g, 64, 64, 1.2, c); return new THREE.CanvasTexture(q); });
+function buildBag(){
+  const g = new THREE.Group(), glow = new THREE.Sprite(new THREE.SpriteMaterial({ map:dustTex, color:0xffe08a, blending:THREE.AdditiveBlending, transparent:true, depthWrite:false, opacity:0.7 })); glow.scale.setScalar(2.4); g.add(glow);
+  const b = new THREE.Sprite(new THREE.SpriteMaterial({ map:bagTex[Math.random()*3|0], transparent:true })); b.scale.set(1.35, 1.35, 1); g.add(b); g.userData.kind = 'gift'; return g;
+}
+function firework(){
+  const x = rnd(-24, 24), y = rnd(13, 24), z = rnd(-58, -44), c = [[0xffd23f, 0xfff4c2], [0xff5a8f, 0xffc4dc], [0x5ad1ff, 0xffffff], [0x7cff9a, 0xffffff], [0xff8a3d, 0xffe08a]][Math.random()*5|0];
+  fxSpark(x, y, z, c, 24, 13, 1.9, 1.15); fxSpark(x, y, z, 0xffffff, 6, 5, 1.4, 0.7);
+}
+function newUpdate(dt, playing){
+  if (newOn && state !== 'pause' && (fwT -= dt) <= 0){ firework(); fwT = Math.random() < 0.3 ? 0.25 : rnd(0.8, 1.7); }
+  if (playing && newOn && !birdOn && mode === 'run' && carT <= 0 && (birdT -= dt) <= 0){ birdOn = true; birdX = -24; birdDrop = 0; sayOn(seeunSay, '까치다! 반가워!'); popup('🎆 새해 복 많이 받아!', '#ffe08a', true); [0, 0.12, 0.3].forEach(d => tone(1900, 1300, 0.07, 'triangle', 0.06, d)); }
+  if (!birdOn){ bird.visible = false; return; }
+  if (playing) birdX += dt*7.5;
+  bird.visible = true; bird.position.set(birdX, 10 + Math.sin(time*3)*0.6, -34); bird.material.rotation = Math.sin(time*3 + 1)*0.06;
+  if (playing && mode === 'run' && birdDrop < 3 && birdX > CFG.lanes[birdDrop]) dropGift(birdDrop++, true);
+  if (birdX > 26){ birdOn = false; birdT = rnd(...NEWYEAR.every); }
+}
+function setNew(on){ newOn = on; document.body.classList.toggle('newOn', on); applyTheme(eraIdx, false); if (mode !== 'boss') musicEra(eraIdx); if (!on) birdOn = false; }
+function newCount(day){   // 새해까지 남은 시간 (한국 시간)
+  const left = day.slice(5) === '12-31' ? 86400 - Math.floor((Date.now()/1000 + 32400) % 86400) : 0, show = left > 0 && left <= NEWYEAR.count, h = left/3600|0, m = (left/60|0) % 60, q = left % 60;
+  $('newPill').hidden = !show && !newOn; const tx = show ? `🎆 새해까지 ${h ? h + '시간 ' : ''}${h || m ? m + '분 ' : ''}${q}초!` : '🎆 까치가 복주머니를 떨어뜨려요!'; if ($('newPill').textContent !== tx) $('newPill').textContent = tx;
+  if (!show || left === countLast) return; countLast = left;
+  if (left === 600 || left === 60) popup(`🎆 새해까지 ${left/60}분!`, '#ffe08a', true);
+  else if (left <= 10){ popup(String(left), '#ffd23f', true); if (state === 'play') tone(880, 880, 0.12, 'triangle', 0.08); }
+}
+function newTick(){
+  const day = kst().day, md = day.slice(5), on = md >= NEWYEAR.from && md <= NEWYEAR.to, year = day.slice(0, 4);
+  if (on !== newOn) setNew(on);
+  newCount(day);
+  let got = newDone === year; try { got = got || localStorage.getItem('tr_newyear') === year; } catch(e){}
+  if (!on || got || !(state === 'play' || state === 'ready' && !$('startOv').hidden)) return;
+  const n = +year; newDone = year; try { localStorage.setItem('tr_newyear', year); } catch(e){} wallet += n; saveWallet(); refreshWallet();
+  if (state === 'play'){ SFX.gold(); showBanner(`🎆 ${year}년 새해 복 많이 받으세요!`, `새해 선물로 상점 초콜릿 ${n.toLocaleString()}개를 받았어요`); for (let i = 0; i < 4; i++) firework(); }
+  else { $('newYearT').textContent = `${year}년이 밝았어요`; $('newImg').src = birdTex.image.toDataURL(); $('newGift').textContent = `🎁 초콜릿 ${n.toLocaleString()}개를 받았어요!`; $('newWallet').textContent = walletText(); showOnly('newOv'); }
+}
+$('newClose').addEventListener('click', () => { audioOn(); SFX.win(); showOnly('startOv'); refreshWallet(); });
+setInterval(newTick, 1000);
 function clubUpdate(dt){
   if (!clubOn) return;
   disco.userData.ball.rotation.y += dt*0.8;
@@ -4089,11 +4189,11 @@ function cleanGuest(){
   try {
     if (localStorage.getItem('tr_test_up_reset') === null) return;
     if (state !== 'ready'){ setTimeout(cleanGuest, 1000); return; }   // 달리는 중이면 처음 화면으로 돌아온 뒤에
-    const keys = ['tr_wallet', 'tr_cos', 'tr_up', 'tr_cp', 'tr_best', 'tr_rank', 'tr_party', 'tr_xmas', 'tr_daily', 'tr_test_up_reset'], bak = {};
+    const keys = ['tr_wallet', 'tr_cos', 'tr_up', 'tr_cp', 'tr_best', 'tr_rank', 'tr_party', 'tr_xmas', 'tr_newyear', 'tr_daily', 'tr_test_up_reset'], bak = {};
     keys.forEach(k => { const v = localStorage.getItem(k); if (v !== null) bak[k] = v; localStorage.removeItem(k); });
     localStorage.setItem('tr_guest_bak', JSON.stringify(bak)); localStorage.setItem('tr_space_mig', '1');
   } catch(e){ return; }
-  wallet = 0; best = 0; cpGot = {}; partyDone = xmasDone = dailyAsked = ''; daily = { n:0, day:'' };
+  wallet = 0; best = 0; cpGot = {}; partyDone = xmasDone = newDone = dailyAsked = ''; daily = { n:0, day:'' };
   saveWallet(); resetItems(); $('best').textContent = '최고 0'; showOnly('startOv'); showCp(); refreshWallet();
 }
 if (TEST_HOST) (async () => {
@@ -4246,7 +4346,7 @@ function update(dt){
   }
 
   fxUpdate(dt, move, playing);
-  podoUpdate(dt, move, playing); arsenalUpdate(dt, playing); carUpdate(dt, move, playing); clubUpdate(dt); clubCount(); xmasUpdate(dt, playing);
+  podoUpdate(dt, move, playing); arsenalUpdate(dt, playing); carUpdate(dt, move, playing); clubUpdate(dt); clubCount(); xmasUpdate(dt, playing); newUpdate(dt, playing);
   // 파티클
   for (let i = parts.length - 1; i >= 0; i--){
     const p = parts[i], u = p.userData;
@@ -4350,7 +4450,7 @@ reset(); applyGfx(); restore(); muteLabel(); refreshWallet();
 scene.traverse(o => { const m = o.material; if (m && m.map){ m.map.anisotropy = MAX_ANISO; m.map.needsUpdate = true; } });
 $('heroImg').src = FR.v.image.toDataURL();
 $('best').textContent = '최고 ' + best;
-xmasTick(); partyTick(); dailyTick();
+xmasTick(); newTick(); partyTick(); dailyTick();
 requestAnimationFrame(loop);
 }
 </script>
